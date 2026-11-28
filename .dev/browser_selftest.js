@@ -19,7 +19,13 @@ const MUTANTS = [
      layer's audio and blank the visualiser. */
   { name: 'the stage holding the players is hidden, which stops the sound',
     from: '#stage{position:fixed; left:-10000px; top:0; width:1px; height:1px}',
-    to:   '#stage{display:none}' }
+    to:   '#stage{display:none}' },
+  /* An svg with no class does not inherit its button's colour and falls
+     back to fill:black. All four sheet close crosses shipped that way,
+     invisible on a near-black sheet, and the user found them first. */
+  { name: 'icons stop inheriting their control colour and render black',
+    from: 'button svg{fill:currentColor}',
+    to:   'button svg{}' }
 ];
 
 let caught = 0;
