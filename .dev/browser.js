@@ -215,6 +215,37 @@ async function main(){
       ok(n + ': a long title does not overflow the row', !r.overflows);
     });
 
+    /* No icon is invisible.
+
+       An svg with no class does not inherit the button's colour, so it
+       falls back to fill:black and disappears on these near-black
+       surfaces. That shipped: all four sheet close crosses were black on
+       #131211 and the user reported them before any check did. Measure the
+       painted shapes rather than the svg root, since a root with no fill of
+       its own reports black while its children paint correctly. */
+    const icons = await evaluate('(() => {' +
+      'const lum = (c) => { const m = c.match(/\\d+/g); if (!m) return null;' +
+      ' return Math.round(0.2126*m[0] + 0.7152*m[1] + 0.0722*m[2]); };' +
+      'const out = [];' +
+      "['sheetSounds','sheetAdd','sheetMixes','sheetMore'].forEach(id => {" +
+      ' const s = document.getElementById(id); if (!s) return;' +
+      ' const was = s.hidden; s.hidden = false;' +
+      " s.querySelectorAll('svg path, svg rect, svg circle').forEach(sh => {" +
+      '  const f = getComputedStyle(sh).fill;' +
+      "  const h = sh.closest('button');" +
+      "  out.push({ where: id + ' ' + (h ? (h.className || h.id) : 'loose'), fill: f, lum: lum(f) }); });" +
+      ' s.hidden = was; });' +
+      "document.querySelectorAll('.page svg path, .page svg rect, #grid svg path').forEach(sh => {" +
+      ' const f = getComputedStyle(sh).fill;' +
+      " const h = sh.closest('button');" +
+      " out.push({ where: 'page ' + (h ? (h.className || h.id) : 'mark'), fill: f, lum: lum(f) }); });" +
+      'return out; })()');
+    const dark = icons.filter(i => i.lum !== null && i.lum <= 20);
+    ok('no icon is invisible against the ground',
+      dark.length === 0 && icons.length > 0,
+      icons.length + ' measured, dark: ' +
+        (dark.slice(0, 3).map(d => d.where + ' ' + d.fill).join(' | ') || 'none'));
+
     /* The visualiser actually shows the video. */
     await evaluate('(() => {' +
       'const row = document.querySelector("#grid li");' +

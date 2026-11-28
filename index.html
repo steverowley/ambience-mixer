@@ -339,6 +339,12 @@ button.primary{border-color:var(--ink-soft); font-weight:500}
 button.primary:hover{border-color:var(--ink)}
 .with-ico{display:inline-flex; align-items:center; gap:9px}
 .with-ico .ico{width:13px; height:13px; flex-shrink:0}
+/* Every icon inside a control takes the control's own colour. Without this
+   an svg with no class falls back to fill:black, which on these surfaces is
+   invisible. That is exactly what happened to the close crosses: .x set
+   color on the button, the svg ignored it, and the cross rendered black on
+   near-black. */
+button svg{fill:currentColor}
 .ico{fill:currentColor}
 /* a quiet action is a word, not a chip */
 .quiet{border:0; background:none; padding:0; height:auto; font-size:14px;
