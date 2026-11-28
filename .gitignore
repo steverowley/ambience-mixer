@@ -10,3 +10,6 @@ fraunces-full.woff2
 
 # taste-skill inspector output (screenshots, reports)
 .taste-skill/
+
+# Tooling output, not part of the app
+graphify-out/
