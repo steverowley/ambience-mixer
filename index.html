@@ -186,11 +186,29 @@ body{
 .said{font-size:17px; color:var(--ink-soft); line-height:1.55; max-width:48ch; margin:0}
 .said b{font-weight:400; color:var(--ink)}
 
+/* One transport control, round and unmistakable. A player needs exactly
+   one thing that is obviously the button, and this is it. */
+.acts .transport{width:60px; height:60px; min-height:0; flex:0 0 auto;
+  border:1px solid var(--line); border-radius:999px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  color:var(--ink); transition:border-color .3s, background .3s}
+.acts .transport:hover{border-color:var(--ink-soft); background:var(--raised)}
+.acts .transport .ico{width:26px; height:26px; fill:currentColor}
+.acts .transport[disabled]{opacity:.34}
+/* [hidden] is display:none at specificity 0,1,0, which the rule above beats,
+   so the hidden transport stayed on screen and both buttons showed at once. */
+.acts .transport[hidden]{display:none}
+.tv .acts .transport{width:84px; height:84px}
+.tv .acts .transport .ico{width:36px; height:36px}
+
 /* Words, not a row of buttons. */
 .acts{display:flex; align-items:center; gap:26px; margin:34px 0 0; flex-wrap:wrap}
 .acts button{background:none; border:0; padding:0; height:auto; min-height:0; cursor:pointer;
   font:inherit; font-size:16px; color:var(--ink-soft); border-radius:0;
   border-bottom:1px solid transparent; transition:color .4s, border-color .4s}
+/* A cue at rest, not only on hover: a touchscreen has no hover, so
+   without this these read as labels rather than as controls. */
+.acts button:not(.transport){border-bottom-color:var(--line)}
 .acts button:hover{color:var(--ink); border-bottom-color:var(--ink)}
 .acts button.lead{color:var(--ink)}
 .acts button[disabled]{opacity:.38; cursor:default}
@@ -234,6 +252,12 @@ body{
   padding:6px 0; border-radius:6px;
   cursor:ew-resize; touch-action:pan-y;
 }
+.band{cursor:ew-resize}
+/* The waveform is the control, which is not obvious until you touch it.
+   A track appears under it on hover and focus so the row admits to being
+   adjustable before you try. */
+.band .wave{border-radius:3px; transition:background .25s}
+.band:hover .wave, .band:focus-visible .wave{background:var(--raised)}
 .band:focus-visible{outline:2px solid var(--ink-soft); outline-offset:2px}
 .cap{display:flex; align-items:baseline; justify-content:space-between; gap:14px; margin-bottom:7px}
 .name{font-size:16px; font-weight:400; line-height:1.25; min-width:0;
@@ -554,11 +578,11 @@ body.dialog-on{overflow:hidden}
 
 
   <footer class="acts">
-    <button class="lead" id="btnPlayAll">play</button>
-    <button id="btnStopAll">pause</button>
+    <button class="transport" id="btnPlayAll" aria-label="Play everything" title="Play everything"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.2 7.4v9.2a.9.9 0 0 0 1.37.77l7.03-4.35a.9.9 0 0 0 0-1.53L10.57 6.6a.9.9 0 0 0-1.37.8z"/></svg></button>
+    <button class="transport" id="btnStopAll" aria-label="Pause everything" title="Pause everything" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8.4" y="6.9" width="2.9" height="10.2" rx="1.2"/><rect x="12.7" y="6.9" width="2.9" height="10.2" rx="1.2"/></svg></button>
     <button id="btnOpenSounds">sounds</button>
     <button id="btnOpenMixes">mixes</button>
-    <button id="btnOpenMore">more</button>
+    <button id="btnOpenMore">settings</button>
     <span class="left" id="timerLeft"></span>
   </footer>
 
@@ -1901,6 +1925,12 @@ body.dialog-on{overflow:hidden}
        buttons contradicts the empty state inviting you to start. */
     var dock=document.querySelector(".dock");
     if(dock) dock.hidden=!n;
+
+    /* One control, showing the action that applies: pause while anything
+       is playing, play otherwise. Two permanent words left you unable to
+       tell which state the mix was in. */
+    var pB=document.getElementById("btnPlayAll"), sB=document.getElementById("btnStopAll");
+    if(pB && sB){ pB.hidden = playing>0; sB.hidden = !(playing>0); }
 
     setEnabled("btnPlayAll", playing<n, n?"Everything is already playing":"Add a layer first");
     setEnabled("btnStopAll", playing>0, "Nothing is playing");
