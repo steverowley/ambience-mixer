@@ -33,7 +33,7 @@ const path = require('path');
 
 const PORT = 9411;
 const TARGET = process.argv[2] ||
-  'file:///' + path.resolve(__dirname, '..', 'index.html').replace(/\\/g, '/');
+  require('url').pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
 
 let pass = 0, fail = 0;
 function ok(name, cond, detail){
@@ -133,7 +133,7 @@ async function main(){
        only ever be half tested that way, and http is what ships. */
     let url = TARGET;
     if (TARGET.startsWith('file:')){
-      const file = fileURLToPath(TARGET);
+      const file = path.resolve(fileURLToPath(TARGET));
       const root = path.dirname(file), base = path.basename(file);
       const TYPES = { '.html':'text/html', '.js':'text/javascript', '.svg':'image/svg+xml',
         '.png':'image/png', '.ico':'image/x-icon', '.json':'application/json',
@@ -141,8 +141,8 @@ async function main(){
       server = http.createServer((req, res) => {
         let rel = decodeURIComponent(req.url.split('?')[0]);
         if (rel === '/') rel = '/' + base;
-        const f = path.join(root, rel);
-        if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){
+        const f = path.resolve(root, '.' + rel);
+        if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){
           res.writeHead(404); res.end(); return; }
         res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
         fs.createReadStream(f).pipe(res);
