@@ -11,18 +11,6 @@
   "rhythm_match": 0.15,
   "bytes": 1115658
  },
- "pool_hall": {
-  "file": "pool_hall.37856ff5.m4a",
-  "loop": 89.32,
-  "pad": 0.5,
-  "id": 677262,
-  "start": 168,
-  "lufs": -23.9,
-  "click_raw": 6.32,
-  "click_sealed": 61.33,
-  "rhythm_match": 0.13,
-  "bytes": 1105503
- },
  "river_low": {
   "file": "river_low.f5377f39.m4a",
   "loop": 60.93,
@@ -336,16 +324,16 @@
   "bytes": 695153
  },
  "locker_room": {
-  "file": "locker_room.0e47859d.m4a",
-  "loop": 88.54,
+  "file": "locker_room.66a081c9.m4a",
+  "loop": 89.52,
   "pad": 0.5,
-  "id": 360629,
-  "start": 2,
-  "lufs": -24.4,
-  "click_raw": 1.14,
-  "click_sealed": 43.28,
-  "rhythm_match": 0.2,
-  "bytes": 1096381
+  "id": 677263,
+  "start": 28,
+  "lufs": -23.9,
+  "click_raw": 70.41,
+  "click_sealed": 23.22,
+  "rhythm_match": 0.15,
+  "bytes": 1108493
  },
  "counter": {
   "file": "counter.f1c560d8.m4a",
@@ -370,5 +358,17 @@
   "click_sealed": 81.14,
   "rhythm_match": 0.45,
   "bytes": 706235
+ },
+ "swim_hall": {
+  "file": "swim_hall.d402f162.m4a",
+  "loop": 91.12,
+  "pad": 0.5,
+  "id": 679147,
+  "start": 92,
+  "lufs": -24.0,
+  "click_raw": 0.15,
+  "click_sealed": 8.46,
+  "rhythm_match": 0.18,
+  "bytes": 1127989
  }
 }

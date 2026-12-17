@@ -72,7 +72,10 @@ for key in keys:
     rows = []
     for c in seen.values():
         d = detail(c)
-        if d and d["licence"] == "CC0": rows.append(d)
+        if not d or d["licence"] != "CC0": continue
+        words = set(re.findall(r"[a-z0-9-]+", (d["title"] + " " + " ".join(d["tags"])).lower()))
+        if words & set(spec.get("exclude_words", [])): continue
+        rows.append(d)
     rows.sort(key=lambda c: -c["downloads"])
     cands[key] = rows
     OUT.write_text(json.dumps(cands, indent=1, ensure_ascii=False), encoding="utf8")

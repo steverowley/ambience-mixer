@@ -21,7 +21,8 @@
     "music",
     "wind noise hitting a microphone",
     "a whistle blowing",
-    "loud screaming children close to the microphone"
+    "loud screaming children close to the microphone",
+    "billiard balls clacking on a snooker table"
    ],
    "allow_voices": true,
    "loop": 90,
@@ -44,22 +45,6 @@
    "loop": 60,
    "steady": 1
   },
-  "pool_hall": {
-   "q": [
-    "water park ambience",
-    "indoor water park",
-    "swimming hall reverb crowd"
-   ],
-   "pos": "a large indoor water park hall, distant crowd of people and splashing water echoing far away",
-   "neg": [
-    "music",
-    "wind noise hitting a microphone",
-    "a loudspeaker announcement"
-   ],
-   "allow_voices": true,
-   "loop": 90,
-   "steady": 0.5
-  },
   "locker_room": {
    "q": [
     "changing room",
@@ -75,7 +60,9 @@
     "wind noise hitting a microphone",
     "loud talking close to the microphone",
     "washing machines",
-    "a crowd cheering"
+    "a crowd cheering",
+    "billiard balls clacking on a snooker table",
+    "a gym with metal weights clanking"
    ],
    "allow_voices": true,
    "loop": 90,
@@ -92,7 +79,8 @@
     "people talking",
     "music",
     "a toilet flushing",
-    "wind noise hitting a microphone"
+    "wind noise hitting a microphone",
+    "billiard balls clacking on a snooker table"
    ],
    "loop": 60,
    "steady": 1
@@ -553,6 +541,37 @@
     675345
    ],
    "_why_excluded": "675345 is original Star Trek audio (Paramount), not the uploader's to release"
+  },
+  "swim_hall": {
+   "q": [
+    "swimming hall",
+    "indoor swimming pool crowd",
+    "aquapark",
+    "schwimmbad",
+    "piscine interieur",
+    "swimming baths ambience",
+    "leisure centre pool"
+   ],
+   "pos": "a large indoor swimming pool hall: distant voices and splashing water echoing off tiles",
+   "neg": [
+    "billiard balls clacking on a snooker table",
+    "music",
+    "wind noise hitting a microphone",
+    "a loudspeaker announcement",
+    "hair dryers",
+    "a gym with metal weights clanking"
+   ],
+   "allow_voices": true,
+   "loop": 90,
+   "steady": 0.5,
+   "exclude_words": [
+    "snooker",
+    "billiard",
+    "billiards",
+    "cue",
+    "8-ball"
+   ]
   }
- }
+ },
+ "_note_pool": "'pool' also means snooker/billiards. Search with swimming words, exclude snooker by tag/title, and score against it."
 }

@@ -546,10 +546,15 @@ ok("the preset exists", !!pool);
 ok("it is offered first", T.PRESETS[0].name === "Indoor pool");
 ok("it has five layers", pool && pool.layers.length === 5, pool && pool.layers.length);
 ok("the blend keeps the levels and speeds it was built with", (function(){
-  const want = { pool:[75,1], river_low:[89,0.75], pool_hall:[60,1], locker_room:[59,1], showers:[22,1] };
+  const want = { pool:[75,1], river_low:[89,0.75], swim_hall:[60,1], locker_room:[59,1], showers:[22,1] };
   return pool.layers.length === Object.keys(want).length &&
          pool.layers.every(l => want[l.r] && want[l.r][0] === l.v && want[l.r][1] === (l.s || 1));
 })());
+/* "Pool" also means snooker. Nothing in the pool room may be named so it
+   reads that way, and its recordings are scored against billiard balls
+   before they ship (.dev/sounds/brief.json). */
+ok("nothing in the pool room reads as a snooker hall",
+   !/pool hall|billiard|snooker/i.test(JSON.stringify(pool) + JSON.stringify(T.SOUNDS)));
 ok("no room depends on YouTube any more", T.PRESETS.every(p => p.layers.every(l => !l.id)));
 ok("a slowed layer is slowed on the recording itself", (() => {
   T.removeAll(); T.loadPreset(pool);

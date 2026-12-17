@@ -15,7 +15,7 @@ brief = json.loads((ROOT / "brief.json").read_text(encoding="utf8"))
 # The name a sound carries when it is added on its own (a room may name it
 # differently for its own setting).
 NAMES = {
- "pool": "the pool", "river_low": "a river underneath", "pool_hall": "the pool hall",
+ "pool": "the pool", "river_low": "a river underneath", "swim_hall": "the swimming hall",
  "locker_room": "the locker room", "showers": "showers", "rain_window": "rain on the window",
  "thunder": "distant thunder", "wind_trees": "wind in the trees", "clock": "a grandfather clock",
  "fire": "the fire", "blizzard": "a blizzard outside", "purr": "a purring cat", "cafe": "a busy café",

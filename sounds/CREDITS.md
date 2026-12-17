@@ -20,19 +20,19 @@ Each file is a window of the original, made into a seamless loop and level-match
 | `engines.946fde74.m4a` | the engines | [Deep-space-station.mp3](https://freesound.org/people/Beussa/sounds/659969/) | Beussa | CC0 1.0 | 16s, 58.09s loop |
 | `fire.504859e3.m4a` | the fire | [Fire Crackling 02.wav](https://freesound.org/people/kingsrow/sounds/181562/) | kingsrow | CC0 1.0 | 19.797749999999994s, 59.2s loop |
 | `forest_river.84b031a5.m4a` | a forest river | [small stream forest](https://freesound.org/people/Yuval/sounds/197023/) | Yuval | CC0 1.0 | 24s, 59.36s loop |
-| `locker_room.0e47859d.m4a` | the locker room | [Fitness studio / Gym ambience. Weights and equipment.](https://freesound.org/people/Pfannkuchn/sounds/360629/) | Pfannkuchn | CC0 1.0 | 2s, 88.54s loop |
+| `locker_room.66a081c9.m4a` | the locker room | [Entrance thermal baths 02](https://freesound.org/people/xkeril/sounds/677263/) | xkeril | CC0 1.0 | 28s, 89.52s loop |
 | `lute.532a80ec.m4a` | a band you can half hear | [Medieval Music by Själ on Hunehals Borg.mp3](https://freesound.org/people/gis_sweden/sounds/397211/) | gis_sweden | CC0 1.0 | 6s, 90.99s loop |
 | `morning_forest.34289601.m4a` | the morning forest | [Forest_Summer_Day_Quiet_Calm_Birds_Insects_Atmo_Nowind_Finland_June_Warm.wav](https://freesound.org/people/Villehardt/sounds/613995/) | Villehardt | CC0 1.0 | 40s, 88.81s loop |
 | `piano.3a7365f0.m4a` | a piano in the corner | [piano_improv_1_2_2011.wav](https://freesound.org/people/soundathon/sounds/111488/) | soundathon | CC0 1.0 | 96s, 55.69s loop |
 | `plates.cc9105b1.m4a` | plates and glasses | [Glass and Utensil Clinks 2 .wav](https://freesound.org/people/jeremjuru/sounds/339676/) | jeremjuru | CC0 1.0 | 0s, 89.6s loop |
 | `pool.182f90ea.m4a` | the pool | [Public Swimming Pool Atmosphere.wav](https://freesound.org/people/tosha73/sounds/495399/) | tosha73 | CC0 1.0 | 24.0s, 90.08s loop |
-| `pool_hall.37856ff5.m4a` | the pool hall | [Entrance thermal baths 01](https://freesound.org/people/xkeril/sounds/677262/) | xkeril | CC0 1.0 | 168s, 89.32s loop |
 | `purr.3ab40bce.m4a` | a purring cat | [cat_purr_pt1](https://freesound.org/people/nicola_ariutti/sounds/331691/) | nicola_ariutti | CC0 1.0 | 4s, 60.59s loop |
 | `rain_steady.67566957.m4a` | steady rain | [steady rain in the city.wav](https://freesound.org/people/roofusj/sounds/217236/) | roofusj | CC0 1.0 | 4s, 61.68s loop |
 | `rain_window.dc2723d0.m4a` | rain on the window | [INT Rain on window D.wav](https://freesound.org/people/deleted_user_2104797/sounds/324502/) | deleted_user_2104797 | CC0 1.0 | 46s, 59.21s loop |
 | `river_low.f5377f39.m4a` | a river underneath | [River far 2.wav](https://freesound.org/people/deleted_user_2104797/sounds/166314/) | deleted_user_2104797 | CC0 1.0 | 2s, 60.93s loop |
 | `ship.452534c3.m4a` | the ship around you | [17. flying spaceship interior (roomtone)](https://freesound.org/people/secondbody/sounds/614461/) | secondbody | CC0 1.0 | 32s, 58.58s loop |
 | `showers.147087ef.m4a` | showers | [Tiled Shower Running Water](https://freesound.org/people/iggy1345/sounds/770897/) | iggy1345 | CC0 1.0 | 28s, 61.39s loop |
+| `swim_hall.d402f162.m4a` | the swimming hall | [Indoor swimming pool field recording - children's pool](https://freesound.org/people/rthijs/sounds/679147/) | rthijs | CC0 1.0 | 92s, 91.12s loop |
 | `tavern.68e04611.m4a` | the tavern | [Pub in Cambridge](https://freesound.org/people/domasmo/sounds/376456/) | domasmo | CC0 1.0 | 4s, 88.51s loop |
 | `thunder.2baf0937.m4a` | distant thunder | [distant rain and thunder](https://freesound.org/people/bastipictures/sounds/243777/) | bastipictures | CC0 1.0 | 4s, 88.71s loop |
 | `tracks.770df850.m4a` | the tracks | [freight train passing](https://freesound.org/people/rifualk/sounds/613467/) | rifualk | CC0 1.0 | 98s, 61.93s loop |

@@ -7,10 +7,6 @@
   "id": 166314,
   "start": 2
  },
- "pool_hall": {
-  "id": 677262,
-  "start": 168
- },
  "showers": {
   "id": 770897,
   "start": 28
@@ -112,8 +108,8 @@
   "start": 96
  },
  "locker_room": {
-  "id": 360629,
-  "start": 2
+  "id": 677263,
+  "start": 28
  },
  "counter": {
   "id": 624512,
@@ -122,5 +118,9 @@
  "bridge": {
   "id": 729390,
   "start": 14
+ },
+ "swim_hall": {
+  "id": 679147,
+  "start": 92
  }
 }
