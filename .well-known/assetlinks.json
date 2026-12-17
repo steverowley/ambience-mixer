@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.steverowley.murmur",
+      "sha256_cert_fingerprints": [
+        "F6:C1:DC:E5:AE:D7:C8:2C:0D:F5:3C:8E:B9:B8:D8:27:24:CA:EA:07:1E:30:07:A6:85:97:34:8B:93:30:AF:1F"
+      ]
+    }
+  }
+]

@@ -2114,6 +2114,29 @@ body.dialog-on{overflow:hidden}
     return true;
   }
 
+  /* A room by name in the address: ?room=rainy-night. The Android app's
+     home-screen tiles open these. Read once, then cleared, like a shared
+     link: every visit still starts fresh. */
+  function roomSlug(name){
+    return name.normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+      .toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  }
+  function loadFromQuery(){
+    var m=/[?&]room=([a-z0-9-]+)/.exec(location.search||"");
+    if(!m) return false;
+    try{ history.replaceState(null,"",location.pathname+location.hash); }catch(_){}
+    var p=PRESETS.filter(function(x){ return roomSlug(x.name)===m[1]; })[0];
+    if(!p) return false;
+    loadPreset(p);
+    /* Opened from a tile, the phone may still want a touch before it lets
+       anything make sound. Say so only when that is actually the case. */
+    setTimeout(function(){
+      var c=audioCtx;
+      if(c&&c.state!=="running") toast("tap anywhere to start.");
+    },600);
+    return true;
+  }
+
   function loadMixes(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)||"{}"); }catch(_){ return {}; } }
   function storeMixes(m){ try{ localStorage.setItem(LS_KEY,JSON.stringify(m)); }catch(_){ toast("couldn't save: this browser is blocking storage."); } }
   function currentMixData(){ return layers.map(function(L){
@@ -2382,7 +2405,7 @@ body.dialog-on{overflow:hidden}
   var wakeRow=document.getElementById("wakeRow"); if(wakeRow) wakeRow.hidden=!HAS_WAKE;
   renderSynths(); renderPresets(); renderMixes(); renderSleep();
   /* A shared link is the one thing that arrives with a mix in it. */
-  loadFromHash();
+  loadFromHash() || loadFromQuery();
   syncWake();
   refreshEmpty(); updateMediaSession();
   window.addEventListener("hashchange",function(){ loadFromHash(); });

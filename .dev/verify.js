@@ -167,7 +167,7 @@ const sandbox = {
   document: document_, localStorage,
   window: { innerWidth:1280, innerHeight:800, addEventListener(){}, location: loc },
   location: loc,
-  history: { replaceState(s,t,u){ replaced.push(u); loc.hash = ""; } },
+  history: { replaceState(s,t,u){ replaced.push(u); loc.hash = ""; const q = u.indexOf("?"); loc.search = q >= 0 ? u.slice(q).split("#")[0] : ""; } },
   navigator: {
     mediaSession: { metadata:null, playbackState:"none", setActionHandler(a,f){ mediaActions[a]=f; } },
     clipboard: { writeText: t => { sandbox.__copied = t; return Promise.resolve(); } }
@@ -234,7 +234,7 @@ const probe = app.replace(/\}\)\(\);\s*$/,
       setFade:function(v){fadeFactor=v;}, fade:function(){return fadeFactor;},
       addLayer:addLayer, layers:function(){return layers;},
       renderMixes:renderMixes, loadMixes:loadMixes, storeMixes:storeMixes, loadMix:loadMix,
-      encodeMix:encodeMix, decodeMix:decodeMix, loadFromHash:loadFromHash,
+      encodeMix:encodeMix, decodeMix:decodeMix, loadFromHash:loadFromHash, loadFromQuery:loadFromQuery, roomSlug:roomSlug,
       enterTheatre:enterTheatre, exitTheatre:exitTheatre, theatre:function(){return theatreLayer;},
       toggleMute:toggleMute, loadPreset:loadPreset, name:function(){return currentMixName;},
       edited:function(v){ if(v!=null) edited=v; return edited; },
@@ -320,6 +320,35 @@ ok("a shared link is removed once read", replaced.length === 1 && loc.hash === "
 ok("a shared mix shows the player", byId.now.hidden === false && byId.empty.hidden === true);
 T.removeAll();
 ok("removing everything goes back to the rooms", byId.empty.hidden === false && byId.now.hidden === true);
+
+
+/* The Android widgets list the rooms themselves (they run without the page).
+   Same rooms, same order, same names and cues, same addresses, or a tile
+   opens nothing. */
+const fs_ = require("fs"), path_ = require("path");
+const roomsJava = fs_.readFileSync(path_.join(__dirname, "..", "android/app/src/main/java/com/steverowley/murmur/Rooms.java"), "utf8");
+const javaRooms = [...roomsJava.matchAll(/new Room\("([^"]+)", "([^"]+)", "([^"]+)"\)/g)].map(m => m.slice(1).join("|"));
+const webRooms = T.PRESETS.map(p => [p.name, T.roomSlug(p.name), p.cue].join("|"));
+ok("the Android widgets offer exactly the app's rooms", JSON.stringify(javaRooms) === JSON.stringify(webRooms),
+   javaRooms.filter(x => !webRooms.includes(x)).concat(webRooms.filter(x => !javaRooms.includes(x))).join(" / "));
+const links = JSON.parse(fs_.readFileSync(path_.join(__dirname, "..", ".well-known/assetlinks.json"), "utf8"));
+const gradle = fs_.readFileSync(path_.join(__dirname, "..", "android/app/build.gradle"), "utf8");
+ok("the website vouches for the Android app by its package name",
+   links.some(l => l.target.package_name === (/applicationId "([^"]+)"/.exec(gradle) || [])[1] && l.target.sha256_cert_fingerprints.length === 1));
+/* The Android app's home-screen tiles open a room by name: ?room=rainy-night. */
+const slugs = T.PRESETS.map(p => T.roomSlug(p.name));
+ok("every room has its own address name", new Set(slugs).size === slugs.length && slugs.every(s => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s)), slugs.join(" "));
+ok("an accent does not change a room's address name", slugs.includes("corner-cafe"), slugs.join(" "));
+replaced.length = 0; loc.search = "?room=rainy-night";
+T.loadFromQuery();
+const tileRoom = T.PRESETS.find(p => p.name === "Rainy night");
+ok("a room address opens that room", T.layers().length === tileRoom.layers.length &&
+   T.layers().every((L, i) => L.rec === tileRoom.layers[i].r), T.layers().map(L => L.rec).join(" "));
+ok("and plays it straight away", T.layers().every(L => L.playing));
+ok("a room address is removed once read", loc.search === "" && replaced.length === 1, JSON.stringify(replaced));
+T.removeAll(); loc.search = "?room=no-such-room";
+ok("an unknown room opens nothing", T.loadFromQuery() === false && T.layers().length === 0);
+loc.search = "";
 
 // XSS: a saved mix's name is user data
 T.storeMixes({});
