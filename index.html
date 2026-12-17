@@ -2114,6 +2114,34 @@ body.dialog-on{overflow:hidden}
     return true;
   }
 
+  /* A room by name in the address: ?room=rainy-night. The Android app's
+     home-screen tiles open these. Read once, then cleared, like a shared
+     link: every visit still starts fresh. */
+  function roomSlug(name){
+    return name.normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+      .toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  }
+  function loadFromQuery(){
+    var m=/[?&]room=([a-z0-9-]+)/.exec(location.search||"");
+    if(!m) return false;
+    try{ history.replaceState(null,"",location.pathname+location.hash); }catch(_){}
+    var p=PRESETS.filter(function(x){ return roomSlug(x.name)===m[1]; })[0];
+    if(!p) return false;
+    loadPreset(p);
+    setTimeout(afterRoomAddress,600);
+    return true;
+  }
+  /* Opened from a tile, Android still wants a touch before it lets a page
+     make sound. Then the room must not claim to be playing in silence: it
+     waits, paused, with the play button saying so. Only when that is
+     actually the case: where sound is allowed, the room just plays. */
+  function afterRoomAddress(){
+    var c=audioCtx;
+    if(!c||c.state==="running") return;
+    stopAll(true); setPlayIcon(tplay,false);
+    toast("tap play to start.");
+  }
+
   function loadMixes(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)||"{}"); }catch(_){ return {}; } }
   function storeMixes(m){ try{ localStorage.setItem(LS_KEY,JSON.stringify(m)); }catch(_){ toast("couldn't save: this browser is blocking storage."); } }
   function currentMixData(){ return layers.map(function(L){
@@ -2382,7 +2410,7 @@ body.dialog-on{overflow:hidden}
   var wakeRow=document.getElementById("wakeRow"); if(wakeRow) wakeRow.hidden=!HAS_WAKE;
   renderSynths(); renderPresets(); renderMixes(); renderSleep();
   /* A shared link is the one thing that arrives with a mix in it. */
-  loadFromHash();
+  loadFromHash() || loadFromQuery();
   syncWake();
   refreshEmpty(); updateMediaSession();
   window.addEventListener("hashchange",function(){ loadFromHash(); });

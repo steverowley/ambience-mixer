@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="night">#131211</color>
+    <color name="ink">#E8E6E1</color>
+    <color name="ink_soft">#9D9A94</color>
+    <color name="hue">#C9975C</color>
+    <color name="line">#2E2B27</color>
+</resources>

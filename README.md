@@ -45,6 +45,42 @@ Playback speed is used as a mixing tool: a few rooms slow a quiet layer to
 0.75× or 0.5×, which lowers it as well, pushing it further down and further
 off: thunder rolls further away, ice becomes a hull, a clock stops nagging.
 
+## Android app
+
+`android/` builds murmur as an Android app: the web app in a Trusted Web
+Activity (Chrome, full screen, no address bar), so it plays with the screen
+off exactly as it does in Chrome, and updates itself whenever the site does.
+The site vouches for the app in `/.well-known/assetlinks.json`; without that
+file Chrome shows an address bar over it.
+
+Home-screen widgets:
+
+- **a room**: choose one when you place it (long-press it later to change).
+  Tap it and murmur opens in that room. Small, it is just the name; bigger, it
+  shows the mark, the player's hills and the room's sounds too.
+- **every room**: all nine in a list. Tap a name and murmur opens there.
+
+Both follow the app's night palette, darkening as the night goes on. Long
+pressing the app icon offers the first four rooms as shortcuts.
+
+A widget opens a room at `?room=rainy-night`. Android will not let a page
+start sound until it is touched, so the room waits, paused, with "tap play
+to start"; one tap and it plays. The room list in `Rooms.java` is checked
+against `PRESETS` by the test suite.
+
+Build (JDK 17, Android SDK 36):
+
+    cd android
+    ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
+
+Release builds are signed with the key in `~/.murmur/` (never committed). Its
+fingerprint is the one in `assetlinks.json`; a different key means Chrome
+will not trust the app, and an update signed with another key will not
+install over the old one. Back that folder up.
+
+To try a branch, point a build at its preview:
+`./gradlew assembleRelease -PmurmurHost=<preview host>`.
+
 ## Sounds
 
 The rooms' recordings live in `sounds/`. Every one comes from

@@ -5,7 +5,7 @@
    clear: each file's name carries a fingerprint of its content, so a name
    never changes meaning. YouTube is not cacheable and must not be
    intercepted. */
-var CACHE = "murmur-79d53208";
+var CACHE = "murmur-342739c9";
 var SOUNDS_CACHE = "murmur-sounds";
 var SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
 
