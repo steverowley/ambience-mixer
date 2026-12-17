@@ -127,3 +127,20 @@ jobs:
           grep -q "PROPRIETARY SOFTWARE" LICENSE || {
             echo "LICENSE is missing the proprietary header"; exit 1; }
           echo "ok  licence notices intact"
+
+  android:
+    name: Android app builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Compiles the app and its widgets and runs Android lint. No signing
+      # key here: that stays on the owner's machine.
+      - name: Build
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug lintDebug

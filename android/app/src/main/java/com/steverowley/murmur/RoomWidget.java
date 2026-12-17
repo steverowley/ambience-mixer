@@ -9,7 +9,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 
-/** One room on the home screen. Tap it and the room plays. */
+/** One room on the home screen. Tap it and murmur opens in that room. */
 public class RoomWidget extends AppWidgetProvider {
     static final String PREFS = "room_widgets";
 
@@ -26,13 +26,14 @@ public class RoomWidget extends AppWidgetProvider {
         v.setTextColor(R.id.name, Night.color(Night.INK, t));
         v.setTextViewText(R.id.cue, room.cue);
         v.setTextColor(R.id.cue, Night.color(Night.INK_SOFT, t));
-        v.setContentDescription(R.id.root, "play " + room.label());
+        v.setContentDescription(R.id.root, "open " + room.label());
 
         /* Small: the name only. Room to breathe: the mark and the cue too. */
         Bundle o = m.getAppWidgetOptions(id);
         int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120);
         int wd = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 120);
         v.setViewVisibility(R.id.mark, h >= 100 ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.hills, h >= 100 ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.cue, h >= 70 && wd >= 100 ? View.VISIBLE : View.GONE);
 
         v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, id, Rooms.open(c, room),

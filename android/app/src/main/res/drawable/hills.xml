@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The player's layered hills, flat: one shape per sound, nearest darkest
+     at the bottom. Sits behind the room's name on the one-room widget. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="120dp" android:viewportWidth="200" android:viewportHeight="120">
+    <path android:fillColor="#2A2119" android:pathData="M0,34 C22,18 40,44 62,38 C86,31 98,10 124,16 C150,22 160,44 182,34 C190,30 196,24 200,20 L200,120 L0,120 Z" />
+    <path android:fillColor="#211C17" android:pathData="M0,64 C26,56 44,72 70,66 C98,59 116,44 142,50 C166,56 180,68 200,62 L200,120 L0,120 Z" />
+    <path android:fillColor="#1A1714" android:pathData="M0,92 C30,84 54,98 84,92 C112,86 132,78 160,84 C178,88 190,94 200,90 L200,120 L0,120 Z" />
+</vector>

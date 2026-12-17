@@ -9,7 +9,7 @@ import android.net.Uri;
 import android.widget.RemoteViews;
 import com.google.androidbrowserhelper.trusted.LauncherActivity;
 
-/** Every room in one list. Tap a name and that room plays. */
+/** Every room in one list. Tap a name and murmur opens in that room. */
 public class RoomsWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         float t = Night.depth();

@@ -26,7 +26,7 @@ public class RoomsService extends RemoteViewsService {
             v.setTextColor(R.id.name, Night.color(Night.INK, t));
             v.setTextViewText(R.id.cue, r.cue);
             v.setTextColor(R.id.cue, Night.color(Night.INK_SOFT, t));
-            v.setContentDescription(R.id.row, "play " + r.label());
+            v.setContentDescription(R.id.row, "open " + r.label());
             v.setOnClickFillInIntent(R.id.row, new Intent().setData(Rooms.uri(r)));
             return v;
         }
