@@ -468,7 +468,7 @@ body.dialog-on{overflow:hidden}
       <button class="round" id="btnPlayAll" aria-label="Play" title="Play"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.2 7.4v9.2a.9.9 0 0 0 1.37.77l7.03-4.35a.9.9 0 0 0 0-1.53L10.57 6.6a.9.9 0 0 0-1.37.8z"/></svg></button>
       <button class="round" id="btnStopAll" aria-label="Pause" title="Pause" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8.4" y="6.9" width="2.9" height="10.2" rx="1.2"/><rect x="12.7" y="6.9" width="2.9" height="10.2" rx="1.2"/></svg></button>
       <button class="word" id="btnOpenSounds" aria-haspopup="dialog">sounds</button>
-      <button class="word with-ico" id="btnSleep"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.6 3.2a8.9 8.9 0 1 0 6.2 13.3 7.4 7.4 0 0 1-6.2-13.3z"/></svg><span id="sleepLabel">sleep timer</span></button>
+      <button class="word with-ico" id="btnSleep"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.6 3.2a8.9 8.9 0 1 0 6.2 13.3 7.4 7.4 0 0 1-6.2-13.3z"/></svg><span id="sleepLabel" aria-live="polite">sleep timer</span></button>
     </div>
   </section>
 
@@ -1997,8 +1997,8 @@ body.dialog-on{overflow:hidden}
       name=String(name).slice(0,120);
       var write=function(){
         var mm=loadMixes(); mm[name]=currentMixData(); storeMixes(mm); renderMixes();
+        /* No toast: the title becomes the name and the mix joins the list. */
         currentMixName=name; edited=false; updateMediaSession(); renderNow(); markRoom();
-        toast('saved "'+name+'".');
       };
       if(Object.prototype.hasOwnProperty.call(loadMixes(),name)){
         askConfirm("replace \u201c"+name+"\u201d?",
@@ -2077,8 +2077,9 @@ body.dialog-on{overflow:hidden}
   function nextSleep(){
     var i=SLEEP_STEPS.indexOf(sleepMins);
     var next=SLEEP_STEPS[(i+1)%SLEEP_STEPS.length];
+    /* No toast: the label beside the moon already says it, and is live
+       for anyone listening rather than looking. */
     setSleep(next);
-    toast(next ? "fades out in "+sleepWords(next*60000)+"." : "sleep timer off.");
   }
   function startSleepCountdown(endsAt){
     sleepEndsAt=endsAt;

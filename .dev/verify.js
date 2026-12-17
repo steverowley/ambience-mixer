@@ -546,5 +546,13 @@ ok("the cap is re-asserted when YouTube raises it", /onPlaybackQualityChange:fun
 ok("the visualised layer is allowed real resolution", /theatreLayer===L \? "default" : "tiny"/.test(html));
 ok("leaving the visualiser drops quality again", /if\(was\) applyQuality\(was\)/.test(html));
 
+// ---- no toast for what the screen already shows ----
+console.log("\n[quiet]");
+const toasts = [...html.matchAll(/toast\(([^;]*)\);/g)].map(m => m[1]);
+ok("no toast announces what a room or mix loaded", !toasts.some(t => /load/i.test(t)), toasts.join(" | "));
+ok("no toast repeats the sleep timer's own label", !toasts.some(t => /fades out|timer off/.test(t)));
+ok("no toast repeats a save the title already shows", !toasts.some(t => /saved/.test(t)));
+ok("the sleep label is live, since no toast speaks for it", /id="sleepLabel" aria-live="polite"/.test(html));
+
 console.log("\n" + pass + " passed, " + fail + " failed\n");
 process.exit(fail ? 1 : 0);
