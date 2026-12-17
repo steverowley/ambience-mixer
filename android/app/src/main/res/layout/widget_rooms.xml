@@ -23,10 +23,9 @@
                     android:layout_width="36dp" android:layout_height="36dp" android:padding="10dp"
                     android:src="@drawable/mark" android:tint="@color/hue"
                     android:contentDescription="open murmur" />
-                <TextView android:id="@+id/title"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:fontFamily="@font/figtree_medium" android:textSize="13sp"
-                    android:textColor="@color/ink_soft" android:text="murmur" />
+                <ImageView android:id="@+id/title"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:adjustViewBounds="true" android:scaleType="fitStart" android:importantForAccessibility="no" />
             </LinearLayout>
         </FrameLayout>
         <ListView android:id="@+id/list"

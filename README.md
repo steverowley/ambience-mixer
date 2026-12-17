@@ -53,20 +53,32 @@ off exactly as it does in Chrome, and updates itself whenever the site does.
 The site vouches for the app in `/.well-known/assetlinks.json`; without that
 file Chrome shows an address bar over it.
 
-Home-screen widgets:
+Home-screen widgets play a room right there, without opening anything:
 
 - **a room**: choose one when you place it (long-press it later to change).
-  Tap it and murmur opens in that room. Small, it is just the name; bigger, it
-  shows the mark, the player's hills and the room's sounds too.
-- **every room**: all nine in a list. Tap a name and murmur opens there.
+  Tap it to play, tap again to pause. While it plays, the room's field (the
+  player's drifting bands, warm on its loudest sound) moves; paused, it
+  holds still and loses its colour. The mark opens the app.
+- **every room**: all nine in a list. Tap one to play it, tap it again to
+  pause; the strip at the top drifts with whatever is playing.
 
 Both follow the app's night palette, darkening as the night goes on. Long
 pressing the app icon offers the first four rooms as shortcuts.
 
-A widget opens a room at `?room=rainy-night`. Android will not let a page
-start sound until it is touched, so the room waits, paused, with "tap play
-to start"; one tap and it plays. The room list in `Rooms.java` is checked
-against `PRESETS` by the test suite.
+The widgets have their own player (`PlaybackService`, `Engine`): the same
+recordings from `sounds/`, downloaded once and kept, looped and sealed the
+way the web app does it, mixed at the same levels and speeds, with a limiter
+and fades. It keeps playing with the screen off, pauses for calls and when
+headphones come out, and shows the usual controls on the lock screen.
+
+`.dev/android_gen.js` writes everything the app knows about the rooms from
+this page: `rooms.json`, `Rooms.java`, and each room's field as a drawable.
+The test suite fails if any of it is stale. The field's motion is an
+animation the launcher runs, so it costs murmur nothing.
+
+Launchers ignore fonts bundled in an app, so the widgets set their words in
+Figtree themselves (`Type.java`) and hand them over as pictures. The widget
+picker shows images of the real widgets (`res/drawable-nodpi/preview_*`).
 
 Build (JDK 17, Android SDK 36):
 

@@ -48,18 +48,18 @@ public class RoomWidget extends AppWidgetProvider {
         v.removeAllViews(R.id.field);
         v.addView(R.id.field, field(c, room, moving));
         v.setInt(R.id.mark, "setColorFilter", Night.color(Night.HUE, t));
-        v.setTextViewText(R.id.name, room.label());
-        v.setTextColor(R.id.name, Night.color(Night.INK, t));
-        v.setTextViewText(R.id.cue, status(c, room));
-        /* state in brightness and words: playing is in ink, at rest it is soft */
-        v.setTextColor(R.id.cue, Night.color(on ? Night.INK : Night.INK_SOFT, t));
-        v.setImageViewResource(R.id.glyph, on ? R.drawable.ic_pause : R.drawable.ic_play);
-        v.setInt(R.id.glyph, "setColorFilter", Night.color(on ? Night.INK : Night.INK_SOFT, t));
-        v.setContentDescription(R.id.root, (on ? "pause " : "play ") + room.label());
-
         Bundle o = m.getAppWidgetOptions(id);
         int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120);
         int wd = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 120);
+        int textW = Type.dp(c, wd - 32);
+        v.setImageViewBitmap(R.id.name, Type.set(c, room.label(), Type.MEDIUM, 21, Night.color(Night.INK, t), textW, 2));
+        /* state in brightness and words: playing is in ink, at rest it is soft */
+        v.setImageViewBitmap(R.id.cue, Type.set(c, status(c, room), Type.REGULAR, 12,
+            Night.color(on ? Night.INK : Night.INK_SOFT, t), textW, 2));
+        v.setImageViewResource(R.id.glyph, on ? R.drawable.ic_pause : R.drawable.ic_play);
+        v.setInt(R.id.glyph, "setColorFilter", Night.color(on ? Night.INK : Night.INK_SOFT, t));
+        v.setContentDescription(R.id.root, (on ? "pause " : "play ") + room.label() + ". " + status(c, room));
+
         v.setViewVisibility(R.id.top, h >= 100 ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.cue, h >= 70 && wd >= 100 ? View.VISIBLE : View.GONE);
 

@@ -27,8 +27,9 @@ public class RoomsWidget extends AppWidgetProvider {
                 v.addView(R.id.field, still);
             }
             v.setInt(R.id.mark, "setColorFilter", Night.color(Night.HUE, t));
-            v.setTextViewText(R.id.title, on ? playing.label() : "murmur");
-            v.setTextColor(R.id.title, Night.color(on ? Night.INK : Night.INK_SOFT, t));
+            int wd = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250);
+            v.setImageViewBitmap(R.id.title, Type.set(c, on ? playing.label() : "murmur", Type.MEDIUM, 13,
+                Night.color(on ? Night.INK : Night.INK_SOFT, t), Type.dp(c, wd - 60), 1));
 
             Intent svc = new Intent(c, RoomsService.class);
             svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
@@ -46,5 +47,10 @@ public class RoomsWidget extends AppWidgetProvider {
             m.updateAppWidget(id, v);
             m.notifyAppWidgetViewDataChanged(id, R.id.list);
         }
+    }
+
+    /* Resized: the words are set to the widget's width, so set them again. */
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) {
+        onUpdate(c, m, new int[]{id});
     }
 }

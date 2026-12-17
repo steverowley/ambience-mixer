@@ -32,16 +32,12 @@
         </LinearLayout>
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" />
-        <TextView android:id="@+id/name"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:fontFamily="@font/figtree_medium" android:textSize="21sp"
-            android:textColor="@color/ink" android:maxLines="2" android:ellipsize="end"
-            android:text="rainy night" />
-        <TextView android:id="@+id/cue"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:fontFamily="@font/figtree_regular" android:textSize="12sp"
-            android:textColor="@color/ink_soft" android:maxLines="2" android:ellipsize="end"
-            android:text="rain · thunder · wind · clock" />
+        <ImageView android:id="@+id/name"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:adjustViewBounds="true" android:scaleType="fitStart" />
+        <ImageView android:id="@+id/cue"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:adjustViewBounds="true" android:scaleType="fitStart"
+            android:layout_marginTop="2dp" android:importantForAccessibility="no" />
     </LinearLayout>
 </FrameLayout>

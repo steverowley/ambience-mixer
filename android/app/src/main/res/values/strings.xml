@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">murmur</string>
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://ambience-mixer.vercel.app\"}}]</string>
-    <string name="widget_room_desc">one room. tap it and it plays.</string>
-    <string name="widget_rooms_desc">every room. tap one and it plays.</string>
+    <string name="widget_room_desc">one room. tap to play, tap to pause.</string>
+    <string name="widget_rooms_desc">every room. tap one to play it.</string>
     <string name="sc_indoor_pool">indoor pool</string>
     <string name="sc_rainy_night">rainy night</string>
     <string name="sc_fireside">fireside</string>
