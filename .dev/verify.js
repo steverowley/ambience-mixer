@@ -136,9 +136,9 @@ const IDS = ["grid","empty","now","starters","presets","mixes","yours","mixActs"
   "btnSave","btnShare","btnSleep","sleepLabel","btnOpenSounds","btnRooms","btnBuild","btnOpenAdd",
   "addPanel","sheetSounds","sheetRooms","mixname","sum","shade","catch","tbar","tname","tdim",
   "tplay","tfit","texit","dlg","dlgTitle","dlgBody","dlgInput","dlgOk","dlgCancel","synths",
-  "update","btnUpdate","btnUpdateLater","iosNote","btnIosOk","stage"];
+  "update","btnUpdate","btnUpdateLater","videoCaveat","stage"];
 IDS.forEach(id => { byId[id] = mkEl("div"); byId[id].id = id; });
-["now","yours","mixActs","addPanel","sheetSounds","sheetRooms","dlg","update","iosNote","btnStopAll"]
+["now","yours","mixActs","addPanel","sheetSounds","sheetRooms","dlg","update","videoCaveat","btnStopAll"]
   .forEach(id => { byId[id].hidden = true; });
 byId.masterVol.value="100"; byId.masterVol.min="0"; byId.masterVol.max="100";
 byId.tdim.value="35"; byId.tdim.min="0"; byId.tdim.max="85";
@@ -162,6 +162,7 @@ const document_ = {
 const mediaActions = {};
 const replaced = [];
 const loc = { origin:"https://x", pathname:"/", search:"", protocol:"https:", hostname:"x", hash:"" };
+let soundsDown = false, decodes = 0; const fetched = [];
 const sandbox = {
   document: document_, localStorage,
   window: { innerWidth:1280, innerHeight:800, addEventListener(){}, location: loc },
@@ -196,10 +197,24 @@ const sandbox = {
     this.createBuffer = (ch, len, rate) => ({
       length: len, sampleRate: rate, numberOfChannels: ch,
       getChannelData: () => new Float32Array(len) });
+    /* A decoded recording: the loop plus half a second either side. */
+    this.decodeAudioData = (bytes, ok) => {
+      const meta = Object.values(sandbox.__SOUNDS || {})[0] || { loop: 60 };
+      const len = Math.round((meta.loop + 1) * 48000), chans = [new Float32Array(len), new Float32Array(len)];
+      const buf = { length: len, sampleRate: 48000, numberOfChannels: 2, duration: len / 48000,
+        getChannelData: (c) => chans[c] };
+      decodes++;
+      if (ok) ok(buf);
+      return Promise.resolve(buf);
+    };
   },
   requestAnimationFrame: () => 1, cancelAnimationFrame(){},
   setTimeout: ()=>0, clearTimeout(){}, setInterval(){ return 0; }, clearInterval(){},
-  fetch: () => Promise.resolve({ ok:false }),
+  /* Sound files answer; anything else (YouTube's oEmbed) does not. A test
+     can make the sounds fail too. */
+  fetch: (u) => String(u).indexOf("/sounds/") === 0 && !soundsDown
+    ? (fetched.push(String(u)), Promise.resolve({ ok:true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }))
+    : Promise.resolve({ ok:false, status: 503 }),
   console, Math, Date, JSON, Object, Array, String, Number, isFinite, parseInt, parseFloat,
   decodeURIComponent, encodeURIComponent, RegExp, Float32Array, URL,
   YT: { Player: function(id,opts){ this.opts=opts; this.destroy=()=>{}; this.setVolume=v=>{this._v=v;};
@@ -229,6 +244,7 @@ const probe = app.replace(/\}\)\(\);\s*$/,
       shareMix:shareMix, updateMediaSession:updateMediaSession, syncTitleFromPlayer:syncTitleFromPlayer,
       currentMixData:currentMixData, nextSleep:nextSleep, setSleep:setSleep,
       sleepMins:function(){return sleepMins;}, sleepWords:sleepWords,
+      SOUNDS:SOUNDS, soundMeta:soundMeta, forget:function(k){ delete soundBuffers[k]; }, sealLoop:sealLoop, retryLayer:retryLayer, bus:function(){return busNode;},
       apiArrive:function(){ apiReady=true; var q=pendingCreates.slice(); pendingCreates.length=0;
         q.forEach(function(f){ f(); }); }};
 })();`);
@@ -502,9 +518,9 @@ ok("audio is primed on first touch", /\["touchend","pointerdown","keydown"\]/.te
 ok("priming is passive so it never blocks scrolling", /primeAudio,\{passive:true\}/.test(html));
 ok("autoplay is not attempted for iOS video layers", /if\(IS_IOS\)\{ L\.playing=false; renderPlaying\(L\); \}/.test(html));
 ok("the volume control is inert for iOS video layers", /IS_IOS && !synth\)\?' aria-disabled="true"/.test(html));
-ok("the iOS notice explains both causes", /Apple pauses YouTube sounds when the screen locks/.test(html) && /full volume/.test(html));
-ok("the iOS notice is dismissible and remembered", /ambience\.iosNote/.test(html));
-ok("the iOS notice is hidden by default", /id="iosNote" class="notice" hidden/.test(html));
+ok("nobody is warned about YouTube on arrival: the rooms have neither problem", !/id="iosNote"/.test(html));
+ok("the caveat sits beside the link box, hidden unless on a phone", /<p class="note" id="videoCaveat" hidden><\/p>/.test(html));
+ok("it says both things an iPhone does to a video", /YouTube sounds stop when the screen locks, and play at full volume/.test(html));
 
 // ---- start position ----
 console.log("\n[start position]");
@@ -529,15 +545,16 @@ const pool = T.PRESETS.find(p => p.name === "Indoor pool");
 ok("the preset exists", !!pool);
 ok("it is offered first", T.PRESETS[0].name === "Indoor pool");
 ok("it has five layers", pool && pool.layers.length === 5, pool && pool.layers.length);
-ok("every id is a bare 11-character video id: no timecodes",
-   pool.layers.every(l => /^[A-Za-z0-9_-]{11}$/.test(l.id)));
-ok("the blend matches the shared link exactly", (function(){
-  const want = { aJK6xiAx_Mg:[75,1], u3z2PO8W9ww:[59,1], OuYtZhrFo4U:[22,1],
-                 "58R8J9OIxdI":[89,0.75], "LmpR4O9-0z4":[60,1] };
+ok("the blend keeps the levels and speeds it was built with", (function(){
+  const want = { pool:[75,1], river_low:[89,0.75], pool_hall:[60,1], locker_room:[59,1], showers:[22,1] };
   return pool.layers.length === Object.keys(want).length &&
-         pool.layers.every(l => want[l.id] && want[l.id][0] === l.v && want[l.id][1] === l.s);
+         pool.layers.every(l => want[l.r] && want[l.r][0] === l.v && want[l.r][1] === (l.s || 1));
 })());
-ok("every layer carries its real title", pool.layers.every(l => l.t && l.t.length > 3));
+ok("no room depends on YouTube any more", T.PRESETS.every(p => p.layers.every(l => !l.id)));
+ok("a slowed layer is slowed on the recording itself", (() => {
+  T.removeAll(); T.loadPreset(pool);
+  const r = T.layers().find(L => L.rec === "river_low");
+  return !!r && r.speed === 0.75; })());
 
 // ---- battery / thermal ----
 console.log("\n[battery]");
@@ -562,5 +579,89 @@ ok("no toast repeats the sleep timer's own label", !toasts.some(t => /fades out|
 ok("no toast repeats a save the title already shows", !toasts.some(t => /saved/.test(t)));
 ok("the sleep label is live, since no toast speaks for it", /id="sleepLabel" aria-live="polite"/.test(html));
 
-console.log("\n" + pass + " passed, " + fail + " failed\n");
-process.exit(fail ? 1 : 0);
+// ---- recordings ----
+/* Promises settle after the synchronous checks, so these run last. */
+(async () => {
+  console.log("\n[recordings]");
+  const settle = () => new Promise(r => setImmediate(r));
+  const keys = Object.keys(T.SOUNDS);
+  sandbox.__SOUNDS = T.SOUNDS;
+  ok("the app carries a table of recordings", keys.length > 0, keys.length + " sounds");
+  const soundsDir = path.join(__dirname, "..", "sounds");
+  ok("every recording it names is in sounds/",
+     keys.every(k => fs.existsSync(path.join(soundsDir, T.SOUNDS[k].f))),
+     keys.filter(k => !fs.existsSync(path.join(soundsDir, T.SOUNDS[k].f))).join(","));
+  ok("every file name carries a fingerprint, so a cached copy is never stale",
+     keys.every(k => new RegExp("^" + k + "\\.[0-9a-f]{8}\\.m4a$").test(T.SOUNDS[k].f)));
+  const credits = fs.existsSync(path.join(soundsDir, "CREDITS.md")) ? fs.readFileSync(path.join(soundsDir, "CREDITS.md"), "utf8") : "";
+  ok("every recording is credited, with its CC0 licence",
+     keys.every(k => credits.includes(T.SOUNDS[k].f) && new RegExp(T.SOUNDS[k].f.replace(/\./g, "\\.") + ".*CC0").test(credits)));
+  ok("no file in sounds/ is unaccounted for",
+     fs.readdirSync(soundsDir).filter(f => f.endsWith(".m4a")).every(f => keys.some(k => T.SOUNDS[k].f === f)));
+  ok("every room is built from recordings this app ships",
+     T.PRESETS.every(p => p.layers.every(l => l.r && T.soundMeta(l.r))),
+     T.PRESETS.flatMap(p => p.layers.filter(l => !(l.r && T.soundMeta(l.r))).map(l => p.name + ": " + (l.r || l.id))).join(", "));
+
+  const k0 = keys[0];
+  T.removeAll(); fetched.length = 0;
+  const R = T.addLayer({ rec: k0, volume: 70, autoplay: true });
+  ok("a recording is played on the device, like a built-in sound", R.kind === "wa" && T.isSynth(R));
+  ok("it is named for what it is, not a file", R.title === T.SOUNDS[k0].n, R.title);
+  await settle(); await settle(); await settle();
+  ok("it fetches its own file", fetched[0] === "/sounds/" + T.SOUNDS[k0].f, fetched.join());
+  const src = T.ctx()._created.filter(n => n.type === "bufsrc" && n.buffer && n.buffer.duration > 10).pop();
+  ok("it loops", !!src && src.loop === true && src._started);
+  ok("strictly inside the padding, on the sealed samples",
+     !!src && Math.abs(src.loopStart - 0.5) < 1e-6 && Math.abs(src.loopEnd - (0.5 + T.SOUNDS[k0].loop)) < 1 / 48000,
+     src && (src.loopStart + " .. " + src.loopEnd));
+  ok("it reaches the speakers through the bus that carries the sleep fade",
+     !!src && src._conns[0] === R.wa.out && R.wa.out._conns[0] === T.bus());
+  ok("there is no tone control for a recording", !byId["tone_" + R.uid] && !byId["spd_" + R.uid]);
+
+  const before = decodes;
+  const R2 = T.addLayer({ rec: k0, volume: 40, autoplay: true });
+  await settle(); await settle();
+  ok("two rooms sharing a sound decode it once", decodes === before, (decodes - before) + " extra decodes");
+
+  const enc = T.encodeMix(T.currentMixData());
+  ok("a shared link carries a recording by name", enc.indexOf("r" + k0 + ".70") === 0, enc);
+  const dec = T.decodeMix(enc);
+  ok("and brings it back", dec.length === 2 && dec[0].rec === k0 && dec[0].volume === 70);
+  ok("a YouTube id that happens to begin with r is still a video",
+     T.decodeMix("rAbCdEfGhIj.50.100.l")[0].videoId === "rAbCdEfGhIj");
+  ok("as is one that begins with s", T.decodeMix("sAbCdEfGhIj.50.100.l")[0].videoId === "sAbCdEfGhIj");
+  ok("an unknown recording in a link is dropped, not guessed", T.decodeMix("rnotasound.50.0.l").length === 0);
+  T.removeAll(); T.loadMix("x", [{ rec: k0, volume: 33, title: "kept", named: true }, { rec: "gone", volume: 10 }]);
+  ok("a saved mix brings its recordings back, and skips one that no longer exists",
+     T.layers().length === 1 && T.layers()[0].rec === k0 && T.layers()[0].volume === 33);
+
+  /* The network is down: the row says so and offers to try again. */
+  T.removeAll(); soundsDown = true;
+  const k1 = keys[1] || k0;
+  T.forget(k1);                       /* an earlier test may have it cached */
+  const D = T.addLayer({ rec: k1, volume: 50, autoplay: true });
+  await settle(); await settle(); await settle();
+  ok("a recording that cannot load says so", !!D.unavailable && /connection/.test(D.unavailable), D.unavailable);
+  ok("and offers to try again", byId["retry_" + D.uid] && byId["retry_" + D.uid].hidden === false);
+  soundsDown = false;
+  T.retryLayer(D);
+  await settle(); await settle(); await settle();
+  ok("trying again really tries again", !D.unavailable && D.wa && D.wa.srcs.length === 1);
+
+  /* sealLoop: a loop whose two encoded copies of the loop point disagree. */
+  const sr = 48000, loop = 2, n = loop * sr, pad = sr / 2, len = n + 2 * pad;
+  const rnd = (seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5)(7);
+  const base = Float32Array.from({ length: n }, () => rnd());
+  const ch = new Float32Array(len);
+  for (let i = 0; i < len; i++) ch[i] = base[((i - pad) % n + n) % n] + (i >= pad + n - 4000 ? 0.3 * rnd() : 0);
+  const jump = (d) => Math.abs(d[pad + n - 1] - d[pad]) ;
+  const step = (d) => { let s = 0; for (let i = pad + 1; i < pad + 5000; i++) s += Math.abs(d[i] - d[i - 1]); return s / 4999; };
+  const buf = { sampleRate: sr, length: len, numberOfChannels: 1, getChannelData: () => ch };
+  const raw = jump(ch) / step(ch);
+  T.sealLoop(buf, loop);
+  const sealed = jump(ch) / step(ch);
+  ok("sealing makes the jump at the loop point an ordinary step", sealed < 1.5, raw.toFixed(2) + " -> " + sealed.toFixed(2));
+
+  console.log("\n" + pass + " passed, " + fail + " failed\n");
+  process.exit(fail ? 1 : 0);
+})();

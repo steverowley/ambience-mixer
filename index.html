@@ -479,14 +479,6 @@ body.dialog-on{overflow:hidden}
     <button class="pill" id="btnUpdateLater">later</button>
   </div>
 
-  <div id="iosNote" class="notice" hidden>
-    <span><b>on iPhone and iPad, the built-in sounds work best.</b>
-      they keep playing with the screen off, and they balance properly.
-      Apple pauses YouTube sounds when the screen locks, and plays them at
-      full volume whatever you set.</span>
-    <div class="spacer"></div>
-    <button class="pill" id="btnIosOk">got it</button>
-  </div>
 </main>
 
 <!-- ============ sheets ============ -->
@@ -510,6 +502,7 @@ body.dialog-on{overflow:hidden}
         <p class="note">built in: generated on your device, so they work offline and mix properly everywhere.</p>
         <div class="synths" id="synths"></div>
         <p class="note">or anything from YouTube.</p>
+        <p class="note" id="videoCaveat" hidden></p>
         <div class="addbar">
           <label for="urlInput" class="sr-only">YouTube link or video ID</label>
           <input id="urlInput" type="text" placeholder="paste a link" autocomplete="off">
@@ -825,6 +818,81 @@ body.dialog-on{overflow:hidden}
     return {out:out,srcs:srcs,tone:function(v){ sbp.frequency.value=toneHz(v,700,4200); }};
   }
 
+  /* ---------- Recorded sounds ----------
+     The rooms are built from field recordings (public domain, CC0, from
+     Freesound; sounds/CREDITS.md names each one). Each file is a seamless
+     loop with half a second of its own continuation at either end, so a
+     decoder's priming or padding can never fall inside the loop: playback
+     loops strictly between PAD and PAD+loop.
+
+     A recording is played by the phone's own audio engine, like the
+     built-in sounds, so it gets everything they have: a real volume on
+     iPhone, the sleep fade on the bus, and playing on with the screen off.
+     That is the whole reason the rooms no longer use YouTube. */
+  var SOUNDS=/*SOUNDS*/{"birdsong":{"f":"birdsong.52f35a8c.m4a","loop":89.1,"n":"birdsong"},"blizzard":{"f":"blizzard.9f37bad8.m4a","loop":88.04,"n":"a blizzard outside"},"bridge":{"f":"bridge.5e0cc648.m4a","loop":55.81,"n":"the bridge on night shift"},"bubbles":{"f":"bubbles.a0e339ac.m4a","loop":61.65,"n":"bubbles"},"cafe":{"f":"cafe.8683a2c4.m4a","loop":90.93,"n":"a busy café"},"carriage":{"f":"carriage.61e1f697.m4a","loop":61.99,"n":"the carriage"},"clock":{"f":"clock.447a6cfa.m4a","loop":58.23,"n":"a grandfather clock"},"counter":{"f":"counter.f1c560d8.m4a","loop":91.98,"n":"the counter"},"deep_water":{"f":"deep_water.c30f2e73.m4a","loop":59.25,"n":"deep water"},"engines":{"f":"engines.946fde74.m4a","loop":58.09,"n":"the engines"},"fire":{"f":"fire.504859e3.m4a","loop":59.2,"n":"the fire"},"forest_river":{"f":"forest_river.84b031a5.m4a","loop":59.36,"n":"a forest river"},"locker_room":{"f":"locker_room.0e47859d.m4a","loop":88.54,"n":"the locker room"},"lute":{"f":"lute.532a80ec.m4a","loop":90.99,"n":"a band you can half hear"},"morning_forest":{"f":"morning_forest.34289601.m4a","loop":88.81,"n":"the morning forest"},"piano":{"f":"piano.3a7365f0.m4a","loop":55.69,"n":"a piano in the corner"},"plates":{"f":"plates.cc9105b1.m4a","loop":89.6,"n":"plates and glasses"},"pool":{"f":"pool.182f90ea.m4a","loop":90.08,"n":"the pool"},"pool_hall":{"f":"pool_hall.37856ff5.m4a","loop":89.32,"n":"the pool hall"},"purr":{"f":"purr.3ab40bce.m4a","loop":60.59,"n":"a purring cat"},"rain_steady":{"f":"rain_steady.67566957.m4a","loop":61.68,"n":"steady rain"},"rain_window":{"f":"rain_window.dc2723d0.m4a","loop":59.21,"n":"rain on the window"},"river_low":{"f":"river_low.f5377f39.m4a","loop":60.93,"n":"a river underneath"},"ship":{"f":"ship.452534c3.m4a","loop":58.58,"n":"the ship around you"},"showers":{"f":"showers.147087ef.m4a","loop":61.39,"n":"showers"},"tavern":{"f":"tavern.68e04611.m4a","loop":88.51,"n":"the tavern"},"thunder":{"f":"thunder.2baf0937.m4a","loop":88.71,"n":"distant thunder"},"tracks":{"f":"tracks.770df850.m4a","loop":61.93,"n":"the tracks"},"under_ice":{"f":"under_ice.daef29ae.m4a","loop":91.26,"n":"ice overhead"},"whales":{"f":"whales.0237d0e4.m4a","loop":55.74,"n":"distant whales"},"wind_trees":{"f":"wind_trees.514864c7.m4a","loop":58.28,"n":"wind in the trees"}}/*/SOUNDS*/;
+  var SOUND_PAD=0.5;
+  var soundBuffers={};
+  function soundMeta(key){ return Object.prototype.hasOwnProperty.call(SOUNDS,key)?SOUNDS[key]:null; }
+  function loadSound(key){
+    if(!soundBuffers[key]){
+      var meta=soundMeta(key);
+      soundBuffers[key]=fetch("/sounds/"+meta.f)
+        .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.arrayBuffer(); })
+        .then(function(bytes){ return new Promise(function(res,rej){
+          /* Safari still has the callback form; newer browsers return a promise. */
+          var p=ac().decodeAudioData(bytes,res,rej); if(p&&p.then) p.then(res,rej); }); })
+        .then(function(buf){ sealLoop(buf,meta.loop); return buf; });
+      /* A failed load is forgotten, so trying again really tries again. */
+      soundBuffers[key].catch(function(){ delete soundBuffers[key]; });
+    }
+    return soundBuffers[key];
+  }
+  /* AAC keeps how a sound sounds, not its exact waveform, so the loop's end
+     and the pad's copy of the same moment come out of the decoder slightly
+     different. Jumping from one to the other at the loop point is a tiny
+     click, every loop. Blending the loop's last 50 ms into the pad's copy
+     means the jump lands on the stream it came from: continuous to the
+     sample. Done once per decoded file; nothing to do while playing.
+     (The renderer measures exactly this before a file is accepted.) */
+  var SEAL=0.05;
+  function sealLoop(buf,loop){
+    var sr=buf.sampleRate, start=Math.round(SOUND_PAD*sr), n=Math.round(loop*sr),
+        k=Math.round(SEAL*sr);
+    if(start<k || start+n>buf.length) return;
+    for(var ch=0; ch<buf.numberOfChannels; ch++){
+      var d=buf.getChannelData(ch);
+      for(var i=0;i<k;i++){
+        var w=i/k, j=start+n-k+i;
+        d[j]=d[j]*(1-w)+d[start-k+i]*w;
+      }
+    }
+  }
+  function buildRecording(L){
+    var c=ac(); if(!c||!soundMeta(L.rec)) return null;
+    var out=c.createGain(); out.gain.value=0;
+    var g={out:out,srcs:[]};
+    loadSound(L.rec).then(function(buf){
+      if(L.wa!==g) return;                       /* removed while loading */
+      var meta=soundMeta(L.rec), src=c.createBufferSource();
+      src.buffer=buf; src.loop=true;
+      /* The same samples sealLoop sealed, to the sample. */
+      var sr=buf.sampleRate, a=Math.round(SOUND_PAD*sr), n=Math.round(meta.loop*sr);
+      src.loopStart=a/sr; src.loopEnd=(a+n)/sr;
+      /* Slowed recordings sit lower and further off; see PRESETS. */
+      src.playbackRate.value=L.speed||1;
+      src.connect(out);
+      /* Somewhere different in the loop each time, so a room never starts
+         the same way twice and two rooms sharing a sound never line up. */
+      src.start(0,SOUND_PAD+Math.random()*meta.loop);
+      g.srcs.push(src);
+    }).catch(function(){
+      if(L.wa!==g) return;
+      L.unavailable="couldn't load this sound. check the connection, then try again.";
+      L.playing=false; renderLayers(); updateMediaSession();
+    });
+    return g;
+  }
+
   /* Every built-in sound reaches the speakers through one bus, and the
      sleep fade is written onto the bus's gain as a schedule on the audio
      clock. With the screen off a phone may stop running the page's timers
@@ -834,7 +902,20 @@ body.dialog-on{overflow:hidden}
   var busNode=null;
   function bus(){
     var c=ac(); if(!c) return null;
-    if(!busNode){ busNode=c.createGain(); busNode.gain.value=1; busNode.connect(c.destination);
+    if(!busNode){
+      busNode=c.createGain(); busNode.gain.value=1;
+      /* Each recording peaks below -1 dBFS on its own, but five together
+         can briefly sum past full scale, and the browser would hard-clip
+         that into a crackle. A fast limiter catches those moments and is
+         idle the rest of the time. */
+      var out=c.destination;
+      if(c.createDynamicsCompressor){ try{
+        var lim=c.createDynamicsCompressor();
+        lim.threshold.value=-3; lim.knee.value=0; lim.ratio.value=20;
+        lim.attack.value=0.002; lim.release.value=0.15;
+        lim.connect(c.destination); out=lim;
+      }catch(_){ out=c.destination; } }
+      busNode.connect(out);
       scheduleSleepFade(); }
     return busNode;
   }
@@ -892,8 +973,8 @@ body.dialog-on{overflow:hidden}
 
   function startSynth(L){
     if(L.wa) return true;
-    var g=buildSynth(L);
-    if(!g){ L.unavailable="this browser can't generate sound."; return false; }
+    var g=L.rec?buildRecording(L):buildSynth(L);
+    if(!g){ L.unavailable="this browser can't play sound."; return false; }
     g.out.connect(bus());
     L.wa=g; L.ready=true;
     return true;
@@ -983,13 +1064,15 @@ body.dialog-on{overflow:hidden}
 
   function addLayer(cfg){
     cfg=cfg||{};
-    var L={uid:"L"+(++seq), kind:cfg.synth?"wa":"yt",
-      videoId:cfg.videoId, synth:cfg.synth||null,
+    /* A recording is a "wa" layer like a built-in sound: played on the
+       device, through the bus. Only how its graph is built differs. */
+    var L={uid:"L"+(++seq), kind:(cfg.synth||cfg.rec)?"wa":"yt",
+      videoId:cfg.videoId, synth:cfg.synth||null, rec:cfg.rec||null,
       tone:cfg.tone!=null?cfg.tone:50,
       /* A written name (a room's own, or one kept in a saved mix) is never
          replaced by whatever YouTube calls the upload. */
       named:!!cfg.name,
-      title:cfg.name||cfg.title||(cfg.synth?(synthMeta(cfg.synth)||{name:"sound"}).name.toLowerCase()
+      title:cfg.name||cfg.title||(cfg.rec?(soundMeta(cfg.rec)||{n:"sound"}).n:cfg.synth?(synthMeta(cfg.synth)||{name:"sound"}).name.toLowerCase()
                                 :("Loading… ("+cfg.videoId+")")),
       volume:cfg.volume!=null?cfg.volume:60, speed:cfg.speed!=null?cfg.speed:1,
       /* An ambience never runs out, so every video loops. The switch that
@@ -1500,14 +1583,16 @@ body.dialog-on{overflow:hidden}
           '<button class="more" id="exp_'+L.uid+'" aria-expanded="false" aria-controls="ex_'+L.uid+'" aria-label="More for this sound">'+ICON_CHEV+'</button>'+
           '<div class="extras" id="ex_'+L.uid+'" hidden>'+
             '<p class="status" id="status_'+L.uid+'" hidden></p>'+
-            (synth
+            (L.rec ? ''
+              : synth
               ? '<div class="ctl"><div class="lab"><span id="sname_'+L.uid+'">tone</span><b id="slab_'+L.uid+'"></b></div>'+
                 '<input type="range" min="0" max="100" id="tone_'+L.uid+'" aria-labelledby="sname_'+L.uid+' title_'+L.uid+'"></div>'
               : '<div class="ctl"><div class="lab"><span id="sname_'+L.uid+'">speed</span><b id="slab_'+L.uid+'"></b></div>'+
                 '<input type="range" min="0.25" max="2" step="0.25" id="spd_'+L.uid+'" aria-labelledby="sname_'+L.uid+' title_'+L.uid+'"></div>')+
             '<div class="foot-row">'+
               '<button class="word" id="mute_'+L.uid+'" aria-pressed="false">mute</button>'+
-              (synth ? '' : '<button class="word" id="tv_'+L.uid+'">show the video</button>'+
+              (L.rec ? '<button class="word" id="retry_'+L.uid+'" hidden>try again</button>'
+                : synth ? '' : '<button class="word" id="tv_'+L.uid+'">show the video</button>'+
                             '<button class="word" id="retry_'+L.uid+'" hidden>try again</button>')+
               '<button class="word" id="rm_'+L.uid+'">remove</button>'+
             '</div>'+
@@ -1515,7 +1600,7 @@ body.dialog-on{overflow:hidden}
         grid.appendChild(el);
         var wv=el.querySelector("#vol_"+L.uid);
         buildWave(wv&&wv.querySelector?wv.querySelector(".strokes"):null,
-                  L.videoId||L.synth||L.kind||("uid"+L.uid));
+                  L.videoId||L.rec||L.synth||L.kind||("uid"+L.uid));
         wireWave(L,wv);
         /* Built-in rows carry tone where a video row carries speed, and have
            no video or retry: query defensively, not positionally. */
@@ -1575,6 +1660,11 @@ body.dialog-on{overflow:hidden}
   /* Errors 2 and 5 are often transient; 100/101/150 are permanent. */
   function retryLayer(L){
     if(!L.unavailable) return;
+    if(L.rec){
+      L.unavailable=null; stopSynth(L);
+      if(startSynth(L)) playLayer(L); else renderLayers();
+      renderLayers(); return;
+    }
     L.unavailable=null; L.ready=false; L.playing=false;
     try{ if(L.player&&L.player.destroy) L.player.destroy(); }catch(_){}
     /* destroy() takes the iframe, and the element it replaced, with it, so
@@ -1757,91 +1847,91 @@ body.dialog-on{overflow:hidden}
        colour 20-32  intermittent detail - plates, birds, a purr
        ghost  12-18  felt rather than heard, often slowed
 
-     Speed is a mixing tool here. YouTube preserves pitch when it changes rate,
-     so 0.75x or 0.5x lengthens and deepens a layer without sounding slowed:
-     thunder rolls further away, ice becomes a hull, a clock stops nagging. */
-  /* Each layer carries n, a short name in the app's own voice, as well as
-     t, the title YouTube reports. The name is what you see and what the
-     sentence says ("mostly rain on the window"); a ten-hour upload's title,
-     capitals and all, is not something to read at midnight. */
+     Speed is a mixing tool too. Slowing a recording lowers it as well, so
+     0.75x or 0.5x pushes a ghost layer further down and further off: thunder
+     rolls further away, ice becomes a hull, a clock stops nagging.
+
+     Every layer is a recording the app ships (see SOUNDS, and
+     sounds/CREDITS.md for where each came from). All of them are matched
+     to the same loudness, so these levels mean what they say: the balance
+     here is the balance you hear. n is the name in the app's own voice;
+     the same recording can be named for the room it is in. */
   var PRESETS=[
     /* The original blend, kept at the volumes it was built with rather than
-       forced into the shape above: the river sits on top here by choice.
-       Every other source runs 3-12 hours; "The Cool River" is 3m12s, so at
-       0.75x it restarts about every four minutes. */
+       forced into the shape above: the river sits on top here by choice. */
     {name:"Indoor pool", cue:"pool · locker room · showers · river",
      note:"A big tiled room with water in it: showers running somewhere behind you, and a river laid underneath to give it depth.",
      layers:[
-      {id:"aJK6xiAx_Mg",n:"the pool",v:75,s:1,   t:"Schwimmbad Geräusche zum Einschlafen und Entspannen (4 Stunden)"},
-      {id:"58R8J9OIxdI",n:"a river underneath",v:89,s:0.75,t:"The Cool River"},
-      {id:"LmpR4O9-0z4",n:"the pool hall",v:60,s:1,   t:"Прямая трансляция Аквапарк \"Лебяжий\""},
-      {id:"u3z2PO8W9ww",n:"the locker room",v:59,s:1,   t:"Bathroom Ambience • Locker Room • Gym Background Sounds ~ Relax, Study or Sleep | 3 hours ASMR"},
-      {id:"OuYtZhrFo4U",n:"showers behind you",v:22,s:1,   t:"Relaxing Locker Room Shower Sounds 10 Hours | Relaxation, Sleep, Study, Meditation"}]},
+      {r:"pool",        n:"the pool",           v:75},
+      {r:"river_low",   n:"a river underneath", v:89, s:0.75},
+      {r:"pool_hall",   n:"the pool hall",      v:60},
+      {r:"locker_room", n:"the locker room",    v:59},
+      {r:"showers",     n:"showers behind you", v:22}]},
 
     {name:"Rainy night", cue:"rain · thunder · wind · clock",
      note:"Rain on the glass, thunder a few streets away, and a clock you stop hearing after a minute.",
      layers:[
-      {id:"x7SQaDTSrVg",n:"rain on the window",v:76,s:1,   t:"Rain On Window with Thunder Sounds - Rain in Forest at Night - 10 Hours"},
-      {id:"TpReQ1XXQzs",n:"distant thunder",v:42,s:0.75,t:"SLEEP INSTANTLY with Rain and Distant Thunder - BLACK SCREEN - Rain Sounds | Thunderstorm Sounds"},
-      {id:"4KzFe50RQkQ",n:"wind in the trees",v:26,s:1,   t:"The Wind in the Trees ( 10 Hours of Natural White Noise )"},
-      {id:"lal176NxDIc",n:"a grandfather clock",v:14,s:1,   t:"10 Hours Grandfather Clock Ticking Sounds For Deep Sleep"}]},
+      {r:"rain_window", n:"rain on the window",  v:76},
+      {r:"thunder",     n:"distant thunder",     v:42, s:0.75},
+      {r:"wind_trees",  n:"wind in the trees",   v:26},
+      {r:"clock",       n:"a grandfather clock", v:14}]},
 
     {name:"Fireside", cue:"fire · blizzard · purring · clock",
      note:"A fire indoors, a blizzard outdoors, and a cat that has decided not to move.",
      layers:[
-      {id:"5uY3OMRulVo",n:"the fire",v:72,s:1,   t:"Warm Cozy Fireplace 🔥 10 Hours • No Ads • No Music"},  /* taste-skill-ignore: a YouTube title, not our copy */
-      {id:"CQSfI_tXZLY",n:"a blizzard outside",v:44,s:1,   t:"Snowstorm, Blizzard & Howling Winds | 10 Hours · Wooden Cabin 4K"},
-      {id:"cqlPHCc7xYo",n:"a purring cat",v:24,s:1,   t:"Cat Purring Sound for 10 Hours | Purring Cat ASMR"},
-      {id:"lal176NxDIc",n:"a grandfather clock",v:12,s:0.75,t:"10 Hours Grandfather Clock Ticking Sounds For Deep Sleep"}]},
+      {r:"fire",     n:"the fire",            v:72},
+      {r:"blizzard", n:"a blizzard outside",  v:44},
+      {r:"purr",     n:"a purring cat",       v:24},
+      {r:"clock",    n:"a grandfather clock", v:12, s:0.75}]},
 
     {name:"Corner café", cue:"chatter · rain · piano",
-     note:"Two rooms of chatter stacked into one, rain outside, a piano in the far corner.",
+     note:"A busy room of chatter, the counter going behind it, rain outside, a piano in the far corner.",
      layers:[
-      {id:"h2zkV-l_TbY",n:"a busy café",v:66,s:1,t:"RESTAURANT AMBIENCE • 10H Busy Coffee Shop Background Noise"},
-      {id:"MO1wJTMuHXg",n:"rain outside",v:38,s:1,t:"Sleep Sounds Rain No Thunder 🌧️ Rainstorm White Noise 10 Hours"},  /* taste-skill-ignore: a YouTube title, not our copy */
-      {id:"vJndUdzCHzM",n:"a piano in the corner",v:30,s:1,t:"Relaxing Jazz Instrumental in Cozy Coffee Shop"},
-      {id:"uiMXGIG_DQo",n:"chatter by the counter",v:20,s:1,t:"Coffee Shop Ambience | Cafe Background Noise for Study, Focus"}]},
+      {r:"cafe",        n:"a busy café",            v:66},
+      {r:"rain_steady", n:"rain outside",           v:38},
+      {r:"piano",       n:"a piano in the corner",  v:30},
+      {r:"counter",     n:"chatter by the counter", v:20}]},
 
     {name:"Night train", cue:"carriage · rails · rain · thunder",
-     note:"Two carriages layered for weight, rain on the window, thunder somewhere behind the hills.",
+     note:"A carriage at speed, the rails underneath, rain on the window, thunder somewhere behind the hills.",
      layers:[
-      {id:"0Ujw4Zq1D9o",n:"the sleeper carriage",v:74,s:1,   t:"Train Rain Sounds for Sleep 🚂 Cozy Sleeper Train Ambience 🌙 10 Hours"},  /* taste-skill-ignore: a YouTube title, not our copy */
-      {id:"KtPj5rLNbeY",n:"the tracks",v:46,s:1,   t:"10-Hour of Night Train Ride, Gentle Tracks For Deep Sleep"},
-      {id:"MO1wJTMuHXg",n:"rain on the window",v:34,s:1,   t:"Sleep Sounds Rain No Thunder 🌧️ Rainstorm White Noise 10 Hours"},  /* taste-skill-ignore: a YouTube title, not our copy */
-      {id:"TpReQ1XXQzs",n:"distant thunder",v:14,s:0.75,t:"SLEEP INSTANTLY with Rain and Distant Thunder - BLACK SCREEN"}]},
+      {r:"carriage",    n:"the sleeper carriage", v:74},
+      {r:"tracks",      n:"the tracks",           v:46},
+      {r:"rain_steady", n:"rain on the window",   v:34},
+      {r:"thunder",     n:"distant thunder",      v:14, s:0.75}]},
 
     {name:"Dawn chorus", cue:"birdsong · river · wind",
      note:"Birdsong over a river, with wind moving through the tops of the trees.",
      layers:[
-      {id:"2cLQjwf4Y9g",n:"birdsong",v:64,s:1,t:"10 Hours of Peaceful Forest Sounds with Birds Singing [4K]"},
-      {id:"1oMdsriJfOs",n:"a forest river",v:48,s:1,t:"4k Forest River White Noise | River Sounds No Birds"},
-      {id:"4KzFe50RQkQ",n:"wind in the treetops",v:28,s:1,t:"The Wind in the Trees ( 10 Hours of Natural White Noise )"},
-      {id:"8UKisCUnlIo",n:"the morning forest",v:18,s:1,t:"No AI - Pure Nature: 4K - Morning Forest Ambience"}]},
+      {r:"birdsong",       n:"birdsong",             v:64},
+      {r:"forest_river",   n:"a forest river",       v:48},
+      {r:"wind_trees",     n:"wind in the treetops", v:28},
+      {r:"morning_forest", n:"the morning forest",   v:18}]},
 
     {name:"Beneath the surface", cue:"deep water · whales · bubbles",
      note:"Deep water, distant whales, and a slowed layer of ice for the floor of it.",
      layers:[
-      {id:"_dJDFGvkc1Y",n:"deep water",v:70,s:1,   t:"UNDERWATER Ambience 10 Hours | DEEP SEA ASMR"},
-      {id:"R5rGICvc9ro",n:"distant whales",v:36,s:1,   t:"Whale Sounds Underwater Nature Video | 4K - 10 Hours"},
-      {id:"V9vclVE4hjE",n:"bubbles",v:26,s:1,   t:"Aquarium Ambience - 10 Hours Sleep Sound - Black Screen"},
-      {id:"9FEt4cKptDA",n:"ice overhead",v:18,s:0.75,t:"10 hours of DEEP OCEAN Under ICE an UNDERWATER Ambience/ASMR"}]},
+      {r:"deep_water", n:"deep water",     v:70},
+      {r:"whales",     n:"distant whales", v:36},
+      {r:"bubbles",    n:"bubbles",        v:26},
+      {r:"under_ice",  n:"ice overhead",   v:18, s:0.75}]},
 
     {name:"The tavern", cue:"fire · chatter · plates · rain",
      note:"A full room: fire, plates, rain at the door, and a band you can only half hear.",
      layers:[
-      {id:"_P2O9ZXpKD8",n:"the tavern",v:70,s:1,t:"Medieval Fantasy Tavern Ambience No Music - Fireplace & Chatter"},
-      {id:"5uY3OMRulVo",n:"the fire",v:42,s:1,t:"Warm Cozy Fireplace 🔥 10 Hours • No Ads • No Music"},  /* taste-skill-ignore: a YouTube title, not our copy */
-      {id:"gfikThrjdTg",n:"plates and glasses",v:30,s:1,t:"Medieval Tavern Ambience | Plates and Glasses Clanking, Light Voices"},
-      {id:"x7SQaDTSrVg",n:"rain at the door",v:26,s:1,t:"Rain On Window with Thunder Sounds - Rain in Forest at Night"},
-      {id:"4pGln_xH7HI",n:"a band you can half hear",v:16,s:1,t:"The Merry Tavern 🍺 3 Hours of Upbeat Medieval Tavern Music"}]},  /* taste-skill-ignore: a YouTube title, not our copy */
+      {r:"tavern",      n:"the tavern",               v:70},
+      {r:"fire",        n:"the fire",                 v:42},
+      {r:"plates",      n:"plates and glasses",       v:30},
+      {r:"rain_window", n:"rain at the door",         v:26},
+      {r:"lute",        n:"a band you can half hear", v:16}]},
 
     {name:"Idling starship", cue:"engines · bridge · hull",
      note:"An engine room at rest, a bridge on night shift, and the sea at half speed under the hull.",
      layers:[
-      {id:"ZPoqNeR3_UA",n:"the engines",v:68,s:1,  t:"Star Trek TNG Ambient Engine Noise (Idling for 24 hrs)"},
-      {id:"8PTdaSO7L1M",n:"the ship around you",v:36,s:1,  t:"Star Trek: Enterprise NX-01 Ambient Ship Noise For 12 Hours"},
-      {id:"XajaCX88NnU",n:"the bridge on night shift",v:22,s:1,  t:"TNG Bridge NIGHT SHIFT Ambience *8 HOURS*"},
-      {id:"9FEt4cKptDA",n:"the sea under the hull",v:16,s:0.5,t:"10 hours of DEEP OCEAN Under ICE an UNDERWATER Ambience/ASMR"}]}
+      {r:"engines",   n:"the engines",               v:68},
+      {r:"ship",      n:"the ship around you",       v:36},
+      {r:"bridge",    n:"the bridge on night shift", v:22},
+      {r:"under_ice", n:"the sea under the hull",    v:16, s:0.5}]}
   ];
 
   function loadPreset(p){
@@ -1851,7 +1941,8 @@ body.dialog-on{overflow:hidden}
     var apply=function(){
       removeAll();
       p.layers.forEach(function(it){
-        addLayer({videoId:it.id,name:it.n,title:it.t,volume:it.v,speed:it.s,autoplay:true});
+        addLayer(it.r ? {rec:it.r,name:it.n,volume:it.v,speed:it.s,autoplay:true}
+                      : {videoId:it.id,name:it.n,title:it.t,volume:it.v,speed:it.s,autoplay:true});
       });
       currentMixName=p.name; edited=false; preview=null;
       refreshEmpty(); updateMediaSession(); closeSheet();
@@ -1922,7 +2013,7 @@ body.dialog-on{overflow:hidden}
         b.title=p.note;
         if(id==="starters"){
           var show=function(){ preview=p.layers.map(function(l){
-            return {videoId:l.id,volume:l.v,playing:true}; }); };
+            return {videoId:l.id,rec:l.r,volume:l.v,playing:true}; }); };
           var hide=function(){ preview=null; };
           b.addEventListener("pointerenter",show); b.addEventListener("focus",show);
           b.addEventListener("pointerleave",hide); b.addEventListener("blur",hide);
@@ -1946,6 +2037,8 @@ body.dialog-on{overflow:hidden}
   function encodeMix(list){
     return list.map(function(d){
       var f=(d.loop===false?"":"l")+(d.muted?"m":"");
+      if(d.rec)
+        return ["r"+d.rec,Math.round(d.volume),Math.round((d.speed||1)*100),f].join(".");
       if(d.kind==="wa"||d.synth)
         return ["s"+d.synth,Math.round(d.volume),Math.round(d.tone==null?50:d.tone),f].join(".");
       return [d.videoId,Math.round(d.volume),Math.round((d.speed!=null?d.speed:1)*100),f].join(".");
@@ -1959,9 +2052,16 @@ body.dialog-on{overflow:hidden}
       var id=p[0], f=p[3]||"";
       var a=parseInt(p[1],10), b=parseInt(p[2],10);
       var vol=isFinite(a)?Math.max(0,Math.min(100,a)):60;
-      if(id.charAt(0)==="s"){
+      /* A YouTube id can begin with r or s too, so a prefix only counts
+         when what follows is a real recording or synth; otherwise the
+         chunk falls through to the video check. */
+      if(id.charAt(0)==="r" && soundMeta(id.slice(1))){
+        out.push({kind:"wa",rec:id.slice(1),volume:vol,loop:true,muted:f.indexOf("m")>=0,
+          speed:isFinite(b)&&b>0?Math.max(0.25,Math.min(2,b/100)):1});
+        return;
+      }
+      if(id.charAt(0)==="s" && synthMeta(id.slice(1))){
         var sid=id.slice(1);
-        if(!synthMeta(sid)) return;
         out.push({kind:"wa",synth:sid,volume:vol,
           tone:isFinite(b)?Math.max(0,Math.min(100,b)):50,
           loop:true,muted:f.indexOf("m")>=0});
@@ -2005,7 +2105,7 @@ body.dialog-on{overflow:hidden}
     if(!list.length) return false;
     removeAll();
     list.forEach(function(d){
-      addLayer({synth:d.synth,tone:d.tone,videoId:d.videoId,
+      addLayer({rec:d.rec,synth:d.synth,tone:d.tone,videoId:d.videoId,
                 volume:d.volume,speed:d.speed,muted:d.muted,autoplay:false});
     });
     /* Paused: sound needs a tap before a browser will play it. */
@@ -2019,7 +2119,8 @@ body.dialog-on{overflow:hidden}
   function currentMixData(){ return layers.map(function(L){
     var d={kind:L.kind,volume:L.volume,muted:!!L.muted,title:L.title};
     if(L.named) d.named=true;
-    if(isSynth(L)){ d.synth=L.synth; d.tone=L.tone; }
+    if(L.rec){ d.rec=L.rec; d.speed=L.speed; }
+    else if(isSynth(L)){ d.synth=L.synth; d.tone=L.tone; }
     else { d.videoId=L.videoId; d.speed=L.speed; }
     return d;
   }); }
@@ -2087,9 +2188,10 @@ body.dialog-on{overflow:hidden}
       removeAll();
       (Array.isArray(data)?data:[]).forEach(function(d){
         if(!d||typeof d!=="object") return;
-        if(d.synth){ if(!synthMeta(d.synth)) return; }
+        if(d.rec){ if(!soundMeta(d.rec)) return; }
+        else if(d.synth){ if(!synthMeta(d.synth)) return; }
         else if(!/^[a-zA-Z0-9_-]{11}$/.test(d.videoId||"")) return;
-        addLayer({synth:d.synth,tone:d.tone,videoId:d.videoId,
+        addLayer({rec:d.rec,synth:d.synth,tone:d.tone,videoId:d.videoId,
                   name:d.named&&typeof d.title==="string"?d.title.slice(0,120):null,
                   title:typeof d.title==="string"?d.title.slice(0,300):null,
                   volume:d.volume,speed:d.speed,muted:d.muted,autoplay:true});
@@ -2285,16 +2387,18 @@ body.dialog-on{overflow:hidden}
   refreshEmpty(); updateMediaSession();
   window.addEventListener("hashchange",function(){ loadFromHash(); });
 
-  document.getElementById("btnIosOk").addEventListener("click",function(){
-    document.getElementById("iosNote").hidden=true;
-    try{ localStorage.setItem("ambience.iosNote","1"); }catch(_){}
-  });
-  /* Shown once, and only on the platform it applies to: a warning that
-     reappears every visit is noise. */
-  if(IS_IOS){
-    var seen=null; try{ seen=localStorage.getItem("ambience.iosNote"); }catch(_){}
-    if(!seen) document.getElementById("iosNote").hidden=false;
-  }
+  /* What a phone does to YouTube is said where it matters: beside the box
+     a link is pasted into, and only on a phone. The rooms and the built-in
+     sounds have neither problem, so nobody is warned on arrival. */
+  (function(){
+    var c=document.getElementById("videoCaveat");
+    if(!c) return;
+    if(IS_IOS) c.textContent="on iPhone and iPad, YouTube sounds stop when the screen locks, and play at full volume whatever you set.";
+    else if(IS_ANDROID) c.textContent="on Android, YouTube sounds stop when the screen turns off.";
+    else return;
+    c.hidden=false;
+  })();
+  try{ localStorage.removeItem("ambience.iosNote"); }catch(_){}
 
   /* Offered, never forced: reloading mid-session would cut the audio and lose
      whatever fade is in progress. The session is flushed first so the mix
@@ -2377,7 +2481,7 @@ body.dialog-on{overflow:hidden}
     /* The same seed the row's waveform uses, so a sound keeps one
        silhouette whether it is drawn small in the sheet or large as the
        room. */
-    var sd=waveSeed(L.videoId||L.synth||L.kind||("uid"+L.uid));
+    var sd=waveSeed(L.videoId||L.rec||L.synth||L.kind||("uid"+L.uid));
     var lv=Math.max(0, Math.min(100, L.volume))/100;
     if(L.muted || L.unavailable) lv*=0.18;
     var mid=fieldH*(0.17+0.70*(n>1 ? i/(n-1) : 0.5));
@@ -2427,7 +2531,7 @@ body.dialog-on{overflow:hidden}
     var n=list.length;
     if(!n) return;
     /* A change of picture fades in rather than cutting. */
-    var key=live ? "live" : (preview ? preview.map(function(L){ return L.videoId; }).join() : "idle");
+    var key=live ? "live" : (preview ? preview.map(function(L){ return L.rec||L.videoId; }).join() : "idle");
     if(key!==fieldKey){ fieldKey=key; fieldSince=t; }
     var a=Math.min(1,(t-fieldSince)/700);
     fieldX.globalAlpha=(live ? 1 : (preview ? 0.75 : 0.6))*(a<0?1:a);

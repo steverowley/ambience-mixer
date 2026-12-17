@@ -88,12 +88,12 @@ function run(ua, touchPoints, opts) {
    "btnShare","btnSleep","sleepLabel","btnOpenSounds","btnRooms","btnBuild","btnOpenAdd","addPanel",
    "sheetSounds","sheetRooms","mixname","sum","shade","catch","tbar","tname","tdim","tplay","tfit",
    "texit","dlg","dlgTitle","dlgBody","dlgInput","dlgOk","dlgCancel","synths","update","btnUpdate",
-   "btnUpdateLater","iosNote","btnIosOk","stage"
+   "btnUpdateLater","videoCaveat","stage"
   ].forEach(id => { byId[id] = mkEl("div"); byId[id].id = id; });
   byId.masterVol.value="100"; byId.masterVol.min="0"; byId.masterVol.max="100";
   byId.tdim.value="35";
   /* These carry the `hidden` attribute in the real markup. */
-  byId.iosNote.hidden = true; byId.update.hidden = true;
+  byId.videoCaveat.hidden = true; byId.update.hidden = true;
 
   const store = {};
   const body = mkEl("body");
@@ -208,7 +208,9 @@ function run(ua, touchPoints, opts) {
 console.log("\n=== behaviour under an iPhone user agent ===\n");
 const ios = run(IPHONE_UA, 5);
 ok("IS_IOS is true on iPhone", ios.T.isIOS() === true);
-ok("the iOS notice is shown", ios.byId.iosNote.hidden === false);
+ok("an iPhone is told, beside the link box, what it does to YouTube",
+   ios.byId.videoCaveat.hidden === false && /screen locks/.test(ios.byId.videoCaveat.textContent) && /full volume/.test(ios.byId.videoCaveat.textContent));
+ok("nothing is written to remember a dismissal: there is none", !("ambience.iosNote" in ios.store));
 
 const v = ios.T.addLayer({ videoId: "x7SQaDTSrVg", volume: 70, autoplay: true });
 ios.drainReady();                       // the YouTube API reports ready
@@ -236,14 +238,11 @@ const before = ios.resumes();
 ok("a touch resumes a suspended AudioContext", ios.resumes() > before,
    "resumes " + before + " → " + ios.resumes());
 
-ios.byId.btnIosOk._listeners.click.forEach(f => f());
-ok("dismissing the notice hides it", ios.byId.iosNote.hidden === true);
-ok("the dismissal is persisted", ios.store["ambience.iosNote"] === "1");
 
 console.log("\n=== the same app on desktop is unchanged ===\n");
 const mac = run(MAC_UA, 0);
 ok("IS_IOS is false on desktop", mac.T.isIOS() === false);
-ok("no iOS notice", mac.byId.iosNote.hidden === true);
+ok("a desktop is not warned", mac.byId.videoCaveat.hidden === true);
 const dv = mac.T.addLayer({ videoId: "x7SQaDTSrVg", volume: 70, autoplay: true });
 mac.drainReady();                       // the YouTube API reports ready
 ok("a video layer autoplays as before", dv.playing === true, "playing=" + dv.playing);
@@ -262,7 +261,8 @@ for (const [name, ua] of Object.entries(ANDROIDS)) {
      catch it, which it only avoids by also requiring "Macintosh". */
   const a = run(ua, 5, { wakeLock: true });
   ok(name + ": not treated as iOS", a.T.isIOS() === false);
-  ok(name + ": no iOS notice", a.byId.iosNote.hidden === true);
+  ok(name + ": told that YouTube stops with the screen off, and nothing about volume",
+     a.byId.videoCaveat.hidden === false && /screen turns off/.test(a.byId.videoCaveat.textContent) && !/volume/.test(a.byId.videoCaveat.textContent));
   const al = a.T.addLayer({ videoId: "x7SQaDTSrVg", volume: 70, autoplay: true });
   a.drainReady();
   ok(name + ": video layer autoplays", al.playing === true);

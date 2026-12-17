@@ -137,7 +137,7 @@ async function main(){
       const root = path.dirname(file), base = path.basename(file);
       const TYPES = { '.html':'text/html', '.js':'text/javascript', '.svg':'image/svg+xml',
         '.png':'image/png', '.ico':'image/x-icon', '.json':'application/json',
-        '.webmanifest':'application/manifest+json' };
+        '.webmanifest':'application/manifest+json', '.m4a':'audio/mp4', '.md':'text/markdown' };
       server = http.createServer((req, res) => {
         let rel = decodeURIComponent(req.url.split('?')[0]);
         if (rel === '/') rel = '/' + base;
@@ -232,6 +232,13 @@ async function main(){
     ok('the field is drawn before anything is chosen', painted0 > 20, 'lit=' + painted0);
 
     /* ---- a room loads ---- */
+    /* Watch the audio engine: every looping recording that starts. */
+    await evaluate(`(() => { window.__srcs = [];
+      const S = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function(){
+        if (this.loop && this.buffer && this.buffer.duration > 20) window.__srcs.push(this);
+        return S.apply(this, arguments); };
+      return 1; })()`);
     const roomName = await evaluate(`(() => { const b = document.querySelectorAll("#starters .blend")[1];
       const n = b.querySelector(".n").textContent; b.click(); return n; })()`);
     await sleep(3000);
@@ -246,17 +253,37 @@ async function main(){
     const leaky2 = await evaluate(hiddenCheck);
     ok('nothing hidden takes up space while listening', leaky2.length === 0, JSON.stringify(leaky2.slice(0, 3)));
 
-    /* The players must survive the UI that controls them: a row sits in a
-       sheet that closes, and a player that gets hidden stops producing
-       sound. */
-    const stage = await evaluate(`(() => {
-      const st = document.getElementById("stage");
-      return { inStage: st ? st.querySelectorAll(".thumb").length : 0,
-        inRows: document.querySelectorAll("#grid li .thumb").length,
-        stageHidden: st ? getComputedStyle(st).display === "none" : true }; })()`);
-    ok('the players live in the stage', stage.inStage > 0, JSON.stringify(stage));
-    ok('no player is trapped inside a row', stage.inRows === 0);
-    ok('the stage is never display:none', !stage.stageHidden);
+    /* ---- the room is recordings, played by the device ---- */
+    let rec = null;
+    for (let i = 0; i < 40; i++) {
+      rec = await evaluate(`(() => {
+        const files = performance.getEntriesByType("resource").filter(e => e.name.includes("/sounds/"));
+        return { rows: document.querySelectorAll("#grid li").length, started: (window.__srcs || []).length,
+          files: files.map(e => ({ f: e.name.split("/sounds/")[1], status: e.responseStatus })),
+          players: document.querySelectorAll("#stage .thumb").length,
+          unavailable: [...document.querySelectorAll("#grid .status")].filter(p => !p.hidden).map(p => p.textContent) }; })()`);
+      if (rec.started >= rec.rows) break;
+      await sleep(250);
+    }
+    ok('every sound in the room is a recording that loaded and started', rec.started === rec.rows && rec.rows > 0, JSON.stringify(rec));
+    ok('each one fetched its file', rec.files.length === rec.rows && rec.files.every(f => f.status === 200 || f.status === 0), JSON.stringify(rec.files));
+    ok('a room builds no YouTube players at all', rec.players === 0, rec.players + ' players');
+    ok('no sound says it failed', rec.unavailable.length === 0, rec.unavailable.join(' | '));
+    const loops = await evaluate(`(() => window.__srcs.map(s => {
+      const b = s.buffer, sr = b.sampleRate, a = Math.round(0.5 * sr), n = Math.round((s.loopEnd - s.loopStart) * sr);
+      /* How ordinary the step across the loop point is, among the steps
+         around it: the same measure the renderer uses before a file ships. */
+      const d = b.getChannelData(0), W = Math.round(sr / 4), seq = [];
+      for (let i = a + n - W; i < a + n; i++) seq.push(d[i]);
+      for (let i = a; i < a + W; i++) seq.push(d[i]);
+      const d2 = []; for (let i = 2; i < seq.length; i++) d2.push(Math.abs(seq[i] - 2 * seq[i - 1] + seq[i - 2]));
+      const at = Math.max(d2[W - 2], d2[W - 3]);
+      const rest = d2.filter((_, i) => i < W - 4 || i > W);
+      return { loop: s.loop, start: +s.loopStart.toFixed(4), beaten: rest.filter(x => x >= at).length / rest.length,
+        rate: s.playbackRate.value }; }))()`);
+    ok('every recording loops from inside its padding', loops.every(l => l.loop && Math.abs(l.start - 0.5) < 0.001), JSON.stringify(loops));
+    ok('every loop point is sealed: no step there stands out from the sound', loops.every(l => l.beaten >= 0.01),
+      loops.map(l => (100 * l.beaten).toFixed(1) + '%').join(' '));
 
     const painted = await evaluate(`(() => {
       const f = document.getElementById("field"); const g = f.getContext("2d");
@@ -317,8 +344,25 @@ async function main(){
     ok('no icon is invisible against the ground', dark.length === 0 && icons.length > 0,
       icons.length + ' measured, dark: ' + (dark.slice(0, 3).map(d => d.where + ' ' + d.fill).join(' | ') || 'none'));
 
+    /* ---- a YouTube sound, added by hand ---- */
+    await evaluate(`(() => { document.getElementById("btnOpenAdd").click();
+      document.getElementById("urlInput").value = "https://www.youtube.com/watch?v=x7SQaDTSrVg";
+      document.getElementById("btnAdd").click(); return 1; })()`);
+    await sleep(3000);
+    /* The players must survive the UI that controls them: a row sits in a
+       sheet that closes, and a player that gets hidden stops producing
+       sound. */
+    const stage = await evaluate(`(() => {
+      const st = document.getElementById("stage");
+      return { inStage: st ? st.querySelectorAll(".thumb").length : 0,
+        inRows: document.querySelectorAll("#grid li .thumb").length,
+        stageHidden: st ? getComputedStyle(st).display === "none" : true }; })()`);
+    ok("a YouTube sound's player lives in the stage", stage.inStage === 1, JSON.stringify(stage));
+    ok('no player is trapped inside a row', stage.inRows === 0);
+    ok('the stage is never display:none', !stage.stageHidden);
+
     /* ---- the visualiser actually shows the video ---- */
-    await evaluate(`(() => { const row = document.querySelector("#grid li");
+    await evaluate(`(() => { const row = [...document.querySelectorAll("#grid li")].pop();
       row.querySelector(".more").click();
       const tv = row.querySelector("[id^=tv_]"); if (tv) tv.click(); return 1; })()`);
     await sleep(2500);
@@ -341,7 +385,7 @@ async function main(){
       sheetOpen: !document.getElementById("sheetSounds").hidden,
       rows: [...document.querySelectorAll("#grid li")].filter(el => el.getBoundingClientRect().height > 0).length }))()`);
     ok('leaving the visualiser returns to the sounds, every row intact',
-      back.gone && back.sheetOpen && back.rows === rows.length, JSON.stringify(back));
+      back.gone && back.sheetOpen && back.rows === rows.length + 1, JSON.stringify(back));
 
     const night = await evaluate(`(() => { const s = document.documentElement.style;
       return { ground: s.getPropertyValue("--night").trim(), ink: s.getPropertyValue("--ink").trim() }; })()`);
@@ -357,7 +401,7 @@ async function main(){
       keys: Object.keys(localStorage) }))()`);
     ok('reloading mid-mix starts fresh', fresh.rows === 0 && fresh.emptyShown && !fresh.nowShown, JSON.stringify(fresh));
     ok('listening wrote nothing that would bring the mix back',
-      fresh.keys.every(k => k === 'ambience.mixes.v1' || k === 'ambience.iosNote'), fresh.keys.join(','));
+      fresh.keys.every(k => k === 'ambience.mixes.v1'), fresh.keys.join(','));
 
     /* ---- on a phone ---- */
     await cdp.send('Emulation.setDeviceMetricsOverride',

@@ -19,8 +19,8 @@ function bug(severity, area, what) { issues.push({ severity, area, what }); }
 // 1. Every visit starts fresh: nothing may write the soundscape to storage.
 const writes = [...html.matchAll(/localStorage\.setItem\(([^,]+),/g)].map(m => m[1].trim());
 for (const k of writes) {
-  if (!/^(LS_KEY|"ambience\.iosNote")$/.test(k)) {
-    bug("HIGH", "fresh start", `localStorage.setItem(${k}) writes something other than saved mixes or the iOS dismissal: a visit would no longer start fresh`);
+  if (!/^LS_KEY$/.test(k)) {
+    bug("HIGH", "fresh start", `localStorage.setItem(${k}) writes something other than saved mixes: a visit would no longer start fresh`);
   }
 }
 
@@ -98,7 +98,7 @@ function mkEl(tag) {
  "btnShare","btnSleep","sleepLabel","btnOpenSounds","btnRooms","btnBuild","btnOpenAdd","addPanel",
  "sheetSounds","sheetRooms","mixname","sum","shade","catch","tbar","tname","tdim","tplay","tfit",
  "texit","dlg","dlgTitle","dlgBody","dlgInput","dlgOk","dlgCancel","synths","update","btnUpdate",
- "btnUpdateLater","iosNote","btnIosOk","stage"
+ "btnUpdateLater","videoCaveat","stage"
 ].forEach(id => { byId[id] = mkEl("div"); byId[id].id = id; });
 byId.masterVol.value="100"; byId.masterVol.min="0"; byId.masterVol.max="100";
 byId.tdim.value="35"; byId.tdim.min="0"; byId.tdim.max="85";
@@ -242,7 +242,7 @@ if (T) {
   if (T.name() !== null) bug("MEDIUM", "rooms", "removing every sound left the old room's name behind: " + T.name());
 
   // K. Nothing the app did in this whole run wrote a session.
-  const keys = Object.keys(store).filter(k => k !== "ambience.mixes.v1" && k !== "ambience.iosNote");
+  const keys = Object.keys(store).filter(k => k !== "ambience.mixes.v1");
   if (keys.length) bug("HIGH", "fresh start", "the app wrote " + keys.join(", ") + " to storage");
 }
 
