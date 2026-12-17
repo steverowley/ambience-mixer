@@ -5,17 +5,23 @@
      does in Chrome. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:label="murmur"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Murmur"
-        android:allowBackup="true">
+        android:allowBackup="true"
+        android:largeHeap="true">
 
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
 
         <activity
-            android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:name=".OpenActivity"
             android:exported="true"
             android:label="murmur"
             android:launchMode="singleTask"
@@ -78,6 +84,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
+
+        <!-- a room played by the phone itself, from a widget or a shortcut -->
+        <service android:name=".PlaybackService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <activity android:name=".PlayActivity" android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true"
+            android:taskAffinity="" android:noHistory="true" />
 
         <!-- one room, chosen when the widget is placed -->
         <receiver android:name=".RoomWidget" android:exported="false" android:label="a room">

@@ -139,8 +139,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Compiles the app and its widgets and runs Android lint. No signing
+      # Compiles the app and its widgets, runs Android lint, and tests the
+      # player's mixer (seamless loops, speeds, levels). No signing
       # key here: that stays on the owner's machine.
       - name: Build
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug lintDebug
+        run: ./gradlew --no-daemon assembleDebug lintDebug testDebugUnitTest

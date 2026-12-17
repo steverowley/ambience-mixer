@@ -4,28 +4,28 @@
         android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_indoor_pool">
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="com.steverowley.murmur"
-            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetClass="com.steverowley.murmur.PlayActivity"
             android:data="https://ambience-mixer.vercel.app/?room=indoor-pool" />
     </shortcut>
     <shortcut android:shortcutId="rainy-night" android:enabled="true"
         android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_rainy_night">
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="com.steverowley.murmur"
-            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetClass="com.steverowley.murmur.PlayActivity"
             android:data="https://ambience-mixer.vercel.app/?room=rainy-night" />
     </shortcut>
     <shortcut android:shortcutId="fireside" android:enabled="true"
         android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_fireside">
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="com.steverowley.murmur"
-            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetClass="com.steverowley.murmur.PlayActivity"
             android:data="https://ambience-mixer.vercel.app/?room=fireside" />
     </shortcut>
     <shortcut android:shortcutId="corner-cafe" android:enabled="true"
         android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_corner_cafe">
         <intent android:action="android.intent.action.VIEW"
             android:targetPackage="com.steverowley.murmur"
-            android:targetClass="com.google.androidbrowserhelper.trusted.LauncherActivity"
+            android:targetClass="com.steverowley.murmur.PlayActivity"
             android:data="https://ambience-mixer.vercel.app/?room=corner-cafe" />
     </shortcut>
 </shortcuts>

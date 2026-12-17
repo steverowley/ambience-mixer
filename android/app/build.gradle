@@ -55,4 +55,6 @@ android {
 
 dependencies {
     implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0"
+    implementation "androidx.media:media:1.7.0"
+    testImplementation "junit:junit:4.13.2"
 }

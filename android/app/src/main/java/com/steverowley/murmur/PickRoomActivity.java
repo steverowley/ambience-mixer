@@ -36,7 +36,7 @@ public class PickRoomActivity extends Activity {
         TextView title = text("choose a room", medium, 22, Night.color(Night.INK, t));
         title.setPadding(0, 0, 0, dp(8));
         list.addView(title);
-        TextView sub = text("tap the widget and murmur opens in it.", regular, 14, Night.color(Night.INK_SOFT, t));
+        TextView sub = text("tap the widget and it plays.", regular, 14, Night.color(Night.INK_SOFT, t));
         sub.setPadding(0, 0, 0, dp(16));
         list.addView(sub);
 
