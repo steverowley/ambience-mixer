@@ -156,10 +156,13 @@ async function main(){
        about:blank has no storage to read. */
     const go = async () => {
       await cdp.send('Page.navigate', { url });
-      for (let i = 0; i < 80; i++){
+      for (let i = 0; i < 200; i++){
         await sleep(150);
         const st = await evaluate('(() => location.href + " " + document.readyState)()').catch(() => '');
-        if (st.startsWith(url) && st.endsWith('complete')) return;
+        /* Parsed is enough: the app's own script has run by then. Waiting
+           for "complete" also waits on YouTube's scripts, which on a CI
+           runner can take longer than the whole check. */
+        if (st.startsWith(url) && !st.endsWith('loading')) return;
       }
       throw new Error('the page did not finish loading: ' + url);
     };
