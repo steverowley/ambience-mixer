@@ -1,8 +1,12 @@
 /* Ambience service worker.
    The whole app is a single HTML file, so a cache-first shell gives full
-   offline use of the UI, presets and saved mixes. Audio still needs the
-   network: YouTube is not cacheable and must not be intercepted. */
-var CACHE = "murmur-5cb104db";
+   offline use of the UI, presets and saved mixes. The rooms' recordings are
+   kept once heard, in a cache of their own that a new release does not
+   clear: each file's name carries a fingerprint of its content, so a name
+   never changes meaning. YouTube is not cacheable and must not be
+   intercepted. */
+var CACHE = "murmur-79d53208";
+var SOUNDS_CACHE = "murmur-sounds";
 var SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg"];
 
 /* The page asks for the new worker to take over when the reader accepts the
@@ -26,7 +30,7 @@ self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        return k === CACHE ? null : caches.delete(k);
+        return (k === CACHE || k === SOUNDS_CACHE) ? null : caches.delete(k);
       }));
     }).then(function () {
       return self.clients.claim();
@@ -42,6 +46,20 @@ self.addEventListener("fetch", function (e) {
   /* Only ever handle our own origin. YouTube, the iframe API and Google Fonts
      must reach the network untouched: intercepting them breaks playback. */
   if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.indexOf("/sounds/") === 0) {
+    e.respondWith(
+      caches.open(SOUNDS_CACHE).then(function (c) {
+        return c.match(req).then(function (hit) {
+          return hit || fetch(req).then(function (res) {
+            if (res && res.status === 200) c.put(req, res.clone());
+            return res;
+          });
+        });
+      })
+    );
+    return;
+  }
 
   /* Network-first for navigations so a deploy is picked up immediately,
      falling back to the cached shell when offline. */

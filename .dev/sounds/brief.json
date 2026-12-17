@@ -1,0 +1,577 @@
+{
+ "_doc": "One entry per distinct recording. q: Freesound searches. pos: what CLAP should hear. neg: what must not be there. loop: seconds. steady: 1 = a texture that should not change (penalise loudness swings), 0 = events are the point.",
+ "_neg_common": [
+  "people talking",
+  "music",
+  "wind noise hitting a microphone",
+  "a car driving past",
+  "electronic beeping",
+  "handling noise of a microphone being moved",
+  "distorted clipping audio"
+ ],
+ "sounds": {
+  "pool": {
+   "q": [
+    "indoor swimming pool ambience",
+    "swimming pool indoor",
+    "public pool ambience"
+   ],
+   "pos": "the ambience of an indoor swimming pool, water lapping and splashing echoing in a large tiled hall",
+   "neg": [
+    "music",
+    "wind noise hitting a microphone",
+    "a whistle blowing",
+    "loud screaming children close to the microphone",
+    "billiard balls clacking on a snooker table"
+   ],
+   "allow_voices": true,
+   "loop": 90,
+   "steady": 0.5
+  },
+  "river_low": {
+   "q": [
+    "river flowing low",
+    "river ambience deep",
+    "large river flowing"
+   ],
+   "pos": "a deep, wide river flowing steadily, a low rushing of water",
+   "neg": [
+    "birds singing",
+    "people talking",
+    "music",
+    "wind noise hitting a microphone",
+    "a car driving past"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "locker_room": {
+   "q": [
+    "changing room",
+    "lockers",
+    "gym ambience",
+    "locker room",
+    "school corridor lockers",
+    "sports hall ambience"
+   ],
+   "pos": "a tiled changing room with echo, metal lockers closing, footsteps and quiet distant voices",
+   "neg": [
+    "music",
+    "wind noise hitting a microphone",
+    "loud talking close to the microphone",
+    "washing machines",
+    "a crowd cheering",
+    "billiard balls clacking on a snooker table",
+    "a gym with metal weights clanking"
+   ],
+   "allow_voices": true,
+   "loop": 90,
+   "steady": 0.3
+  },
+  "showers": {
+   "q": [
+    "shower running",
+    "shower room ambience",
+    "showers running tiled"
+   ],
+   "pos": "a shower running steadily, water spraying onto a tiled floor",
+   "neg": [
+    "people talking",
+    "music",
+    "a toilet flushing",
+    "wind noise hitting a microphone",
+    "billiard balls clacking on a snooker table"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "rain_window": {
+   "q": [
+    "rain on window",
+    "rain against window",
+    "rain on glass"
+   ],
+   "pos": "steady rain falling against a window, heard from indoors",
+   "neg": [
+    "thunder",
+    "people talking",
+    "music",
+    "a car driving past",
+    "wind noise hitting a microphone"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "thunder": {
+   "q": [
+    "distant thunder",
+    "thunder rumble far",
+    "thunderstorm distant rumble"
+   ],
+   "pos": "deep distant thunder rumbling far away with soft rain",
+   "neg": [
+    "people talking",
+    "music",
+    "a car driving past",
+    "wind noise hitting a microphone",
+    "a loud close thunder crack"
+   ],
+   "loop": 90,
+   "steady": 0
+  },
+  "wind_trees": {
+   "q": [
+    "wind in trees",
+    "wind through trees",
+    "wind forest leaves rustling"
+   ],
+   "pos": "wind blowing through the leaves of tall trees, gentle rustling",
+   "neg": [
+    "people talking",
+    "music",
+    "birds singing loudly",
+    "wind noise hitting a microphone",
+    "a car driving past"
+   ],
+   "loop": 60,
+   "steady": 0.7
+  },
+  "clock": {
+   "q": [
+    "grandfather clock ticking",
+    "clock ticking slow",
+    "pendulum clock tick"
+   ],
+   "pos": "a slow wooden grandfather clock ticking steadily",
+   "neg": [
+    "a clock chiming bells",
+    "people talking",
+    "music",
+    "an alarm ringing"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "fire": {
+   "q": [
+    "fireplace crackling",
+    "fire crackling",
+    "campfire crackling close"
+   ],
+   "pos": "a wood fire crackling and popping in a fireplace",
+   "neg": [
+    "people talking",
+    "music",
+    "wind noise hitting a microphone",
+    "birds singing"
+   ],
+   "loop": 60,
+   "steady": 0.8
+  },
+  "blizzard": {
+   "q": [
+    "blizzard wind",
+    "snowstorm howling wind",
+    "winter storm wind howling inside"
+   ],
+   "pos": "a blizzard howling outside, strong winter wind heard from inside a wooden cabin",
+   "neg": [
+    "people talking",
+    "music",
+    "wind noise hitting a microphone",
+    "a car driving past"
+   ],
+   "loop": 90,
+   "steady": 0.5
+  },
+  "purr": {
+   "q": [
+    "cat purring",
+    "cat purr close",
+    "purring cat"
+   ],
+   "pos": "a cat purring contentedly, close and soft",
+   "neg": [
+    "a cat meowing",
+    "people talking",
+    "music",
+    "wind noise hitting a microphone"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "cafe": {
+   "q": [
+    "cafe ambience",
+    "coffee shop ambience",
+    "restaurant ambience busy"
+   ],
+   "pos": "a busy coffee shop, many people talking in the background, cups and plates",
+   "neg": [
+    "music",
+    "wind noise hitting a microphone",
+    "one person talking close to the microphone"
+   ],
+   "allow_voices": true,
+   "loop": 90,
+   "steady": 0.6
+  },
+  "rain_steady": {
+   "q": [
+    "rain steady",
+    "heavy rain no thunder",
+    "rain falling ambience"
+   ],
+   "pos": "steady heavy rain falling, a soft hiss of rain with no thunder",
+   "neg": [
+    "thunder",
+    "people talking",
+    "music",
+    "a car driving past",
+    "birds singing",
+    "wind noise hitting a microphone"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "piano": {
+   "q": [
+    "jazz piano",
+    "piano improvisation soft",
+    "piano lounge"
+   ],
+   "pos": "soft jazz piano played gently",
+   "neg": [
+    "people talking",
+    "drums",
+    "singing",
+    "electronic synthesizer",
+    "distorted clipping audio"
+   ],
+   "allow_music": true,
+   "loop": 55,
+   "steady": 0,
+   "exclude": [
+    770969,
+    261100,
+    629174,
+    883494,
+    702338,
+    483810
+   ],
+   "_why_excluded": "770969 is 'Blue in Green' (Davis/Evans, in copyright); the rest have drums, are lo-fi beats, bossa/elevator, synth keys, or a group singing a carol"
+  },
+  "counter": {
+   "q": [
+    "espresso machine",
+    "coffee grinder",
+    "barista",
+    "cafe ambience cups",
+    "coffee shop espresso steam milk"
+   ],
+   "pos": "a cafe counter, an espresso machine hissing and steaming milk, cups and saucers clinking",
+   "neg": [
+    "music",
+    "wind noise hitting a microphone",
+    "one person talking close to the microphone"
+   ],
+   "allow_voices": true,
+   "loop": 90,
+   "steady": 0.3
+  },
+  "carriage": {
+   "q": [
+    "train interior ambience",
+    "inside train moving",
+    "train carriage interior"
+   ],
+   "pos": "inside a moving train carriage, a steady low rumble and gentle rattling",
+   "neg": [
+    "people talking",
+    "music",
+    "a loudspeaker announcement",
+    "a train horn"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "tracks": {
+   "q": [
+    "train rails",
+    "train wheels",
+    "train interior",
+    "railway train passing slow",
+    "train ride"
+   ],
+   "pos": "the rhythmic clickety-clack of train wheels on rails",
+   "neg": [
+    "people talking",
+    "music",
+    "a train horn",
+    "a loudspeaker announcement"
+   ],
+   "loop": 60,
+   "steady": 0.8
+  },
+  "birdsong": {
+   "q": [
+    "birdsong morning",
+    "dawn chorus",
+    "birds singing forest"
+   ],
+   "pos": "many birds singing in a forest at dawn",
+   "neg": [
+    "people talking",
+    "music",
+    "a car driving past",
+    "wind noise hitting a microphone",
+    "an airplane overhead"
+   ],
+   "loop": 90,
+   "steady": 0.3
+  },
+  "forest_river": {
+   "q": [
+    "forest stream",
+    "mountain stream",
+    "brook flowing"
+   ],
+   "pos": "a small river flowing over stones in a forest",
+   "neg": [
+    "birds singing",
+    "people talking",
+    "music",
+    "a car driving past",
+    "wind noise hitting a microphone"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "morning_forest": {
+   "q": [
+    "forest ambience morning",
+    "forest ambience quiet",
+    "woodland ambience"
+   ],
+   "pos": "a quiet forest in the morning, distant birds and soft air",
+   "neg": [
+    "people talking",
+    "music",
+    "a car driving past",
+    "wind noise hitting a microphone",
+    "an airplane overhead"
+   ],
+   "loop": 90,
+   "steady": 0.5
+  },
+  "deep_water": {
+   "q": [
+    "underwater ambience",
+    "underwater deep",
+    "hydrophone ocean"
+   ],
+   "pos": "deep underwater ambience, a muffled low rumble of the ocean",
+   "neg": [
+    "people talking",
+    "music",
+    "electronic beeping",
+    "a boat engine"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "whales": {
+   "q": [
+    "whale",
+    "humpback",
+    "whale song",
+    "whales hydrophone",
+    "cetacean"
+   ],
+   "pos": "humpback whales singing underwater, far away",
+   "neg": [
+    "people talking",
+    "music",
+    "electronic synthesizer"
+   ],
+   "loop": 55,
+   "steady": 0
+  },
+  "bubbles": {
+   "q": [
+    "aquarium bubbles",
+    "bubbles underwater",
+    "aquarium pump bubbling"
+   ],
+   "pos": "an aquarium bubbling softly, small air bubbles rising",
+   "neg": [
+    "people talking",
+    "music",
+    "electronic beeping"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "under_ice": {
+   "q": [
+    "under ice hydrophone",
+    "ice underwater",
+    "frozen lake ice sounds"
+   ],
+   "pos": "eerie sounds of ice heard from underwater, creaks and low resonant groans",
+   "neg": [
+    "people talking",
+    "music",
+    "a car driving past",
+    "footsteps"
+   ],
+   "loop": 90,
+   "steady": 0.3
+  },
+  "tavern": {
+   "q": [
+    "tavern ambience",
+    "pub ambience crowd",
+    "medieval tavern"
+   ],
+   "pos": "a busy tavern full of people talking and laughing, mugs on wooden tables",
+   "neg": [
+    "music",
+    "a television",
+    "wind noise hitting a microphone"
+   ],
+   "allow_voices": true,
+   "loop": 90,
+   "steady": 0.6
+  },
+  "plates": {
+   "q": [
+    "plates glasses clinking",
+    "dishes cutlery restaurant",
+    "glasses clinking bar"
+   ],
+   "pos": "plates, cutlery and glasses clinking in a busy dining room",
+   "neg": [
+    "music",
+    "wind noise hitting a microphone",
+    "running water in a sink"
+   ],
+   "allow_voices": true,
+   "loop": 90,
+   "steady": 0.4
+  },
+  "lute": {
+   "q": [
+    "lute",
+    "medieval music",
+    "folk fiddle tavern"
+   ],
+   "pos": "a medieval folk band with lute and fiddle playing a tune",
+   "neg": [
+    "electronic synthesizer",
+    "drums machine",
+    "singing",
+    "distorted clipping audio"
+   ],
+   "allow_music": true,
+   "loop": 90,
+   "steady": 0
+  },
+  "engines": {
+   "q": [
+    "spaceship engine hum",
+    "sci-fi engine idle",
+    "starship engine room",
+    "engine room hum",
+    "machine room hum",
+    "sci fi hum"
+   ],
+   "pos": "a deep steady hum of a spaceship engine idling",
+   "neg": [
+    "people talking",
+    "music",
+    "electronic beeping",
+    "laser blasts"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "ship": {
+   "q": [
+    "spaceship interior ambience",
+    "sci-fi ship ambience",
+    "space station ambience"
+   ],
+   "pos": "the ambient hum and air of a spaceship interior, quiet machinery",
+   "neg": [
+    "people talking",
+    "music",
+    "laser blasts",
+    "an alarm"
+   ],
+   "loop": 60,
+   "steady": 1
+  },
+  "bridge": {
+   "q": [
+    "sci-fi computer",
+    "spaceship bridge",
+    "computer room ambience",
+    "control room hum beeps",
+    "sci fi ambience"
+   ],
+   "pos": "a quiet spaceship bridge with soft computer chirps and gentle beeps over a low hum",
+   "neg": [
+    "people talking",
+    "music",
+    "laser blasts",
+    "a loud alarm"
+   ],
+   "loop": 55,
+   "steady": 0.6,
+   "skip_common": [
+    "electronic beeping"
+   ],
+   "include": [
+    729390,
+    132150,
+    472533
+   ],
+   "exclude": [
+    675345
+   ],
+   "_why_excluded": "675345 is original Star Trek audio (Paramount), not the uploader's to release"
+  },
+  "swim_hall": {
+   "q": [
+    "swimming hall",
+    "indoor swimming pool crowd",
+    "aquapark",
+    "schwimmbad",
+    "piscine interieur",
+    "swimming baths ambience",
+    "leisure centre pool"
+   ],
+   "pos": "a large indoor swimming pool hall: distant voices and splashing water echoing off tiles",
+   "neg": [
+    "billiard balls clacking on a snooker table",
+    "music",
+    "wind noise hitting a microphone",
+    "a loudspeaker announcement",
+    "hair dryers",
+    "a gym with metal weights clanking"
+   ],
+   "allow_voices": true,
+   "loop": 90,
+   "steady": 0.5,
+   "exclude_words": [
+    "snooker",
+    "billiard",
+    "billiards",
+    "cue",
+    "8-ball"
+   ]
+  }
+ },
+ "_note_pool": "'pool' also means snooker/billiards. Search with swimming words, exclude snooker by tag/title, and score against it."
+}

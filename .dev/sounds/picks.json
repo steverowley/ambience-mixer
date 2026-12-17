@@ -1,0 +1,126 @@
+{
+ "pool": {
+  "id": 495399,
+  "start": 26
+ },
+ "river_low": {
+  "id": 166314,
+  "start": 2
+ },
+ "showers": {
+  "id": 770897,
+  "start": 28
+ },
+ "rain_window": {
+  "id": 324502,
+  "start": 46
+ },
+ "thunder": {
+  "id": 243777,
+  "start": 4
+ },
+ "wind_trees": {
+  "id": 575380,
+  "start": 26
+ },
+ "clock": {
+  "id": 657255,
+  "start": 16
+ },
+ "fire": {
+  "id": 181562,
+  "start": 20
+ },
+ "blizzard": {
+  "id": 719561,
+  "start": 4
+ },
+ "purr": {
+  "id": 331691,
+  "start": 4
+ },
+ "cafe": {
+  "id": 265870,
+  "start": 0
+ },
+ "rain_steady": {
+  "id": 217236,
+  "start": 4
+ },
+ "carriage": {
+  "id": 197124,
+  "start": 6
+ },
+ "tracks": {
+  "id": 613467,
+  "start": 98
+ },
+ "birdsong": {
+  "id": 745273,
+  "start": 4
+ },
+ "forest_river": {
+  "id": 197023,
+  "start": 24
+ },
+ "morning_forest": {
+  "id": 613995,
+  "start": 40
+ },
+ "deep_water": {
+  "id": 393819,
+  "start": 40
+ },
+ "bubbles": {
+  "id": 366159,
+  "start": 46
+ },
+ "under_ice": {
+  "id": 380924,
+  "start": 50
+ },
+ "tavern": {
+  "id": 376456,
+  "start": 4
+ },
+ "plates": {
+  "id": 339676,
+  "start": 0
+ },
+ "lute": {
+  "id": 397211,
+  "start": 6
+ },
+ "engines": {
+  "id": 659969,
+  "start": 16
+ },
+ "ship": {
+  "id": 614461,
+  "start": 32
+ },
+ "whales": {
+  "id": 82325,
+  "start": 0
+ },
+ "piano": {
+  "id": 111488,
+  "start": 96
+ },
+ "locker_room": {
+  "id": 677263,
+  "start": 28
+ },
+ "counter": {
+  "id": 624512,
+  "start": 44
+ },
+ "bridge": {
+  "id": 729390,
+  "start": 14
+ },
+ "swim_hall": {
+  "id": 679147,
+  "start": 92
+ }
+}
