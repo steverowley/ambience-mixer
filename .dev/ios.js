@@ -27,6 +27,9 @@ function run(ua, touchPoints, opts) {
     const el = {
       tagName: (tag || "div").toUpperCase(), children: [], style: { setProperty(){} },
       _classes: new Set(), _listeners: {}, _attrs: {},
+    /* A row is built with createElement and given an id afterwards, so the
+       stub registers ids on assignment the way a real document finds them. */
+    set id(v){ this._id = v; byId[v] = this; }, get id(){ return this._id; },
       set className(v){ this._classes = new Set(String(v).split(/\s+/).filter(Boolean)); },
       get className(){ return [...this._classes].join(" "); },
       set innerHTML(v){
@@ -70,27 +73,27 @@ function run(ua, touchPoints, opts) {
     };
     return el;
   }
-  ["grid","empty","presets","mixes","toast","urlInput","btnAdd","btnPlayAll","btnStopAll",
-   "btnClearAll","btnWake","masterVol","btnSave","btnShare","btnExport","btnImport","fileImport",
-   "sleepSel","timerLeft","shade","catch","tbar","tname","tvol","tdim","tplay","tfit","texit",
-   "hint","noMixes","resume","resumeCount","btnResume","btnDiscard","dlg","dlgTitle","dlgBody",
-   "dlgInput","dlgOk","dlgCancel","tall","tallLabel","synths","update","btnUpdate",
-   "btnUpdateLater","iosNote","btnIosOk","wakeLabel"
+  ["grid","empty","now","starters","presets","mixes","yours","mixActs","masterRow","soundsHint",
+   "toast","urlInput","btnAdd","btnPlayAll","btnStopAll","btnWake","wakeRow","masterVol","btnSave",
+   "btnShare","btnSleep","sleepLabel","btnOpenSounds","btnRooms","btnBuild","btnOpenAdd","addPanel",
+   "sheetSounds","sheetRooms","mixname","sum","shade","catch","tbar","tname","tdim","tplay","tfit",
+   "texit","dlg","dlgTitle","dlgBody","dlgInput","dlgOk","dlgCancel","synths","update","btnUpdate",
+   "btnUpdateLater","iosNote","btnIosOk","stage"
   ].forEach(id => { byId[id] = mkEl("div"); byId[id].id = id; });
   byId.masterVol.value="100"; byId.masterVol.min="0"; byId.masterVol.max="100";
-  byId.tvol.value="60"; byId.tdim.value="35"; byId.sleepSel.value="0";
+  byId.tdim.value="35";
   /* These carry the `hidden` attribute in the real markup. */
-  byId.iosNote.hidden = true; byId.update.hidden = true; byId.resume.hidden = true;
+  byId.iosNote.hidden = true; byId.update.hidden = true;
 
   const store = {};
   const body = mkEl("body");
-  const dock = mkEl("div"); dock.className = "dock";
   let ctxResumes = 0;
   const sandbox = {
     document: { body, hidden:false, visibilityState:"visible", activeElement:null,
       getElementById: id => byId[id] || null, createElement: mkEl,
+      createTextNode: t => ({ textContent: String(t), children: [] }),
       addEventListener(ev,fn){ (listeners[ev]=listeners[ev]||[]).push(fn); },
-      querySelector: sel => (sel === ".dock" ? dock : null),
+      querySelector: () => null,
       querySelectorAll: () => [] },
     localStorage: { getItem: k => (k in store ? store[k] : null),
       setItem: (k,v) => { store[k]=String(v); }, removeItem: k => { delete store[k]; } },
@@ -122,9 +125,10 @@ function run(ua, touchPoints, opts) {
     URL: { createObjectURL:()=>"", revokeObjectURL(){} }
   };
   sandbox.window = { innerWidth:390, innerHeight:844, addEventListener(){},
-    location:{origin:"https://x",pathname:"/",protocol:"https:",hostname:"x",hash:""},
+    location:{origin:"https://x",pathname:"/",search:"",protocol:"https:",hostname:"x",hash:""},
     AudioContext: sandbox.AudioContext, document: sandbox.document };
   sandbox.location = sandbox.window.location;
+  sandbox.history = { replaceState(){} };
   sandbox.URL = sandbox.URL;
   /* A YouTube player that records whether playVideo was ever called. onReady
      fires only when the harness drains it: in life it arrives well after
@@ -166,7 +170,6 @@ function run(ua, touchPoints, opts) {
   vm.runInContext(probe, sandbox, { timeout: 5000 });
 
   return { T: sandbox.__t, byId, store, listeners, ctx: () => sandbox,
-           dock,
            played: () => played, resumes: () => ctxResumes,
            quality: () => quality,
            forceQuality: (v) => { quality = v; },
@@ -191,6 +194,9 @@ ok("its volume control is inert", ios.byId["vol_" + v.uid] &&
    ios.byId["vol_" + v.uid].getAttribute("aria-disabled") === "true");
 ok("the disabled slider explains why", /iOS does not allow/.test(
    (ios.byId["vol_" + v.uid] || {}).title || ""));
+ok("the row says so in words, because a touchscreen shows no tooltip",
+   ios.byId["status_" + v.uid] && ios.byId["status_" + v.uid].hidden === false &&
+   /full volume/.test(ios.byId["status_" + v.uid].textContent));
 
 const s = ios.T.addLayer({ synth: "rain", volume: 55, autoplay: true });
 ok("a built-in sound DOES play", s.playing === true, "playing=" + s.playing);
@@ -236,24 +242,15 @@ for (const [name, ua] of Object.entries(ANDROIDS)) {
   ok(name + ": video layer autoplays", al.playing === true);
   ok(name + ": volume slider is enabled",
      a.byId["vol_" + al.uid] && !a.byId["vol_" + al.uid].disabled);
-  ok(name + ": status shows a real percentage",
-     !/full volume \(iOS\)/.test(a.byId["status_" + al.uid].innerHTML || ""));
-  ok(name + ": keep-awake switch is usable", a.byId.btnWake.disabled === false);
-  ok(name + ": keep-awake does not claim the screen will sleep",
-     a.byId.wakeLabel.textContent !== "Screen will sleep");
+  ok(name + ": a healthy row carries no status line", a.byId["status_" + al.uid].hidden === true);
+  ok(name + ": the keep-awake switch is offered", a.byId.wakeRow.hidden === false);
 }
 
 console.log("\n=== Wake Lock honesty (Safari has no Wake Lock API) ===\n");
 const noWake = run(IPHONE_UA, 5);                 // no wakeLock in navigator
-ok("the switch is disabled when the browser cannot keep the screen awake",
-   noWake.byId.btnWake.disabled === true);
-ok("the label says the screen will sleep rather than claiming otherwise",
-   noWake.byId.wakeLabel.textContent === "Screen will sleep",
-   "got " + noWake.byId.wakeLabel.textContent);
+ok("a switch that cannot work is not offered", noWake.byId.wakeRow.hidden === true);
 const withWake = run(MAC_UA, 0, { wakeLock: true });
-ok("the switch works where Wake Lock exists", withWake.byId.btnWake.disabled === false);
-ok("its label reflects state again", withWake.byId.wakeLabel.textContent === "Screen may sleep",
-   "got " + withWake.byId.wakeLabel.textContent);
+ok("it is offered where Wake Lock exists", withWake.byId.wakeRow.hidden === false);
 
 console.log("\n=== video quality cap (battery / heat) ===\n");
 const q = run(MAC_UA, 0, { wakeLock: true });

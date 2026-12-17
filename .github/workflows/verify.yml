@@ -25,12 +25,6 @@ jobs:
       - name: Run verify.js
         run: node .dev/verify.js
 
-      # Measures the layer card's footer rows against the grid's 320px
-      # minimum width. Guards the regression where added controls overflowed
-      # the card and rendered over its neighbour.
-      - name: Layout checks
-        run: node .dev/layout.js
-
       - name: Bug audit
         run: node .dev/audit.js --ci
 
@@ -62,6 +56,8 @@ jobs:
       # visibly broken three times over: a clipped waveform, a collapsed row
       # and a visualiser that hid its own video. These measure laid-out
       # boxes in a real browser, which is the only thing that catches those.
+      # They also prove a reload starts fresh, and that the phone transport
+      # row stays on one line.
       - name: Layout and behaviour in Chrome
         run: node .dev/browser.js
 

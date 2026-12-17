@@ -25,6 +25,8 @@
 'use strict';
 
 const { spawn } = require('child_process');
+const http = require('http');
+const { fileURLToPath } = require('url');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -102,6 +104,7 @@ async function main(){
     '--allow-file-access-from-files', 'about:blank'
   ], { stdio: 'ignore' });
 
+  let server = null;
   try {
     let page = null;
     for (let i = 0; i < 60 && !page; i++){
@@ -125,81 +128,139 @@ async function main(){
       return r.result.value;
     };
 
-    console.log('\n=== murmur browser checks ===');
-    console.log('  ' + TARGET + '\n');
+    /* A file is served over http rather than opened as file://. YouTube
+       will not build a player for a file:// page, so the visualiser could
+       only ever be half tested that way, and http is what ships. */
+    let url = TARGET;
+    if (TARGET.startsWith('file:')){
+      const file = fileURLToPath(TARGET);
+      const root = path.dirname(file), base = path.basename(file);
+      const TYPES = { '.html':'text/html', '.js':'text/javascript', '.svg':'image/svg+xml',
+        '.png':'image/png', '.ico':'image/x-icon', '.json':'application/json',
+        '.webmanifest':'application/manifest+json' };
+      server = http.createServer((req, res) => {
+        let rel = decodeURIComponent(req.url.split('?')[0]);
+        if (rel === '/') rel = '/' + base;
+        const f = path.join(root, rel);
+        if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){
+          res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+        fs.createReadStream(f).pipe(res);
+      });
+      await new Promise(r => server.listen(0, '127.0.0.1', r));
+      url = 'http://127.0.0.1:' + server.address().port + '/' + base;
+    }
 
-    await cdp.send('Page.navigate', { url: TARGET });
+    console.log('\n=== murmur browser checks ===');
+    console.log('  ' + url + '\n');
+
+    /* Something an older build would have left behind, planted before the
+       app loads. Arriving must clear it and must not bring it back. */
+    await cdp.send('Page.navigate', { url });
+    await sleep(1500);
+    await evaluate(`(() => { localStorage.setItem("ambience.session.v1",
+      JSON.stringify({ v:2, name:"Rainy night", layers:[{ kind:"wa", synth:"rain", volume:60 }] }));
+      return 1; })()`);
+    await cdp.send('Page.navigate', { url });
     await sleep(2500);
 
-    /* The empty state. */
-    const empty = await evaluate('(() => {' +
-      'const m = document.getElementById("masterVol");' +
-      'const f = document.getElementById("field");' +
-      'const fr = f && f.getBoundingClientRect();' +
-      'return { rows: document.querySelectorAll("#grid li").length,' +
-      /* master now lives with the sounds it governs, inside their sheet */
-      ' masterWithSounds: !!m && !!m.closest("#sheetSounds"),' +
-      ' field: !!f, fieldW: fr ? Math.round(fr.width) : 0,' +
-      ' fieldH: fr ? Math.round(fr.height) : 0,' +
-      ' vw: innerWidth, vh: innerHeight };})()');
-    ok('the empty state has no rows', empty.rows === 0, 'rows=' + empty.rows);
-    ok('master level sits with the sounds it governs', empty.masterWithSounds);
-    ok('the field is present', empty.field);
+    /* ---- arriving ---- */
+    const arrive = await evaluate(`(() => {
+      const f = document.getElementById("field"); const fr = f.getBoundingClientRect();
+      return { rows: document.querySelectorAll("#grid li").length,
+        rooms: document.querySelectorAll("#starters .blend").length,
+        emptyShown: !document.getElementById("empty").hidden,
+        nowShown: !document.getElementById("now").hidden,
+        stale: localStorage.getItem("ambience.session.v1"),
+        fieldW: Math.round(fr.width), fieldH: Math.round(fr.height), vw: innerWidth, vh: innerHeight };
+    })()`);
+    ok('a visit starts with nothing loaded', arrive.rows === 0, 'rows=' + arrive.rows);
+    ok('an older build\'s stored session is cleared on arrival', arrive.stale === null, String(arrive.stale));
+    ok('arriving offers the rooms', arrive.emptyShown && arrive.rooms === 9, JSON.stringify(arrive));
+    ok('arriving does not show the player', !arrive.nowShown);
     ok('the field fills the viewport',
-      empty.fieldW >= empty.vw - 1 && empty.fieldH >= empty.vh - 1,
-      empty.fieldW + 'x' + empty.fieldH + ' in ' + empty.vw + 'x' + empty.vh);
+      arrive.fieldW >= arrive.vw - 1 && arrive.fieldH >= arrive.vh - 1,
+      arrive.fieldW + 'x' + arrive.fieldH + ' in ' + arrive.vw + 'x' + arrive.vh);
 
-    /* A preset loads. */
-    await evaluate('(() => { document.getElementById("btnOpenMixes").click(); return 1; })()');
-    await sleep(500);
-    const presetName = await evaluate('(() => {' +
-      'const p = document.querySelector("#presets .preset"); if (!p) return null;' +
-      'const n = p.textContent.trim().split("\\n")[0]; p.click(); return n; })()');
-    ok('a starter preset can be loaded', !!presetName, 'got ' + presetName);
+    /* Every room is laid out as a row someone can actually press. */
+    const roomRows = await evaluate(`(() => [...document.querySelectorAll("#starters .blend")].map(b => {
+      const r = b.getBoundingClientRect(), n = b.querySelector(".n"), go = b.querySelector(".go");
+      const gr = go.getBoundingClientRect();
+      return { h: Math.round(r.height), w: Math.round(r.width), overflow: b.scrollWidth > b.clientWidth + 1,
+        name: n.textContent, nameW: Math.round(n.getBoundingClientRect().width), goW: Math.round(gr.width),
+        goInside: gr.right <= r.right + 1 }; }))()`);
+    ok('every room is tall enough to press', roomRows.every(r => r.h >= 44),
+      roomRows.map(r => r.h).join(','));
+    ok('no room overflows its row', roomRows.every(r => !r.overflow && r.goInside));
+    ok('every room shows its name', roomRows.every(r => r.nameW > 20));
+    ok('every room carries a visible play mark', roomRows.every(r => r.goW >= 24));
+
+    /* [hidden] at specificity 0,1,0 used to lose to any class that set
+       display, so "hidden" controls stayed on screen. Nothing hidden may
+       take up any room. */
+    const hiddenCheck = `(() => [...document.querySelectorAll("[hidden]")]
+      .map(el => { const r = el.getBoundingClientRect();
+        return { id: el.id || el.className, w: r.width, h: r.height }; })
+      .filter(x => x.w > 0 || x.h > 0))()`;
+    const leaky = await evaluate(hiddenCheck);
+    ok('nothing hidden takes up space', leaky.length === 0, JSON.stringify(leaky.slice(0, 3)));
+
+    /* The idle field draws before anything is chosen, so arriving is not a
+       blank screen. */
+    const painted0 = await evaluate(`(() => {
+      const f = document.getElementById("field"); const g = f.getContext("2d");
+      const d = g.getImageData(0, 0, f.width, f.height).data; let lit = 0;
+      for (let i = 3; i < d.length; i += 400) if (d[i] > 3) lit++;
+      return lit; })()`);
+    ok('the field is drawn before anything is chosen', painted0 > 20, 'lit=' + painted0);
+
+    /* ---- a room loads ---- */
+    const roomName = await evaluate(`(() => { const b = document.querySelectorAll("#starters .blend")[1];
+      const n = b.querySelector(".n").textContent; b.click(); return n; })()`);
     await sleep(3000);
+    const now = await evaluate(`(() => ({
+      title: document.getElementById("mixname").textContent,
+      nowShown: !document.getElementById("now").hidden,
+      emptyShown: !document.getElementById("empty").hidden,
+      rows: document.querySelectorAll("#grid li").length }))()`);
+    ok('choosing a room shows the player', now.nowShown && !now.emptyShown, JSON.stringify(now));
+    ok('the room\'s name is the title', now.title === roomName, now.title + ' vs ' + roomName);
+    ok('its sounds are loaded', now.rows > 0, now.rows + ' rows');
+    const leaky2 = await evaluate(hiddenCheck);
+    ok('nothing hidden takes up space while listening', leaky2.length === 0, JSON.stringify(leaky2.slice(0, 3)));
 
-    /* The players must survive the UI that controls them. This is the whole
-       reason they live in the stage: a row can sit in a sheet that closes,
-       and a player that gets hidden stops producing sound. */
-    const stage = await evaluate('(() => {' +
-      'const st = document.getElementById("stage");' +
-      'const inStage = st ? st.querySelectorAll(".thumb").length : 0;' +
-      'const inRows = document.querySelectorAll("#grid li .thumb:not(.synth)").length;' +
-      'return { inStage, inRows,' +
-      ' stageHidden: st ? getComputedStyle(st).display === "none" : true,' +
-      ' frames: document.querySelectorAll("#stage iframe").length };})()');
+    /* The players must survive the UI that controls them: a row sits in a
+       sheet that closes, and a player that gets hidden stops producing
+       sound. */
+    const stage = await evaluate(`(() => {
+      const st = document.getElementById("stage");
+      return { inStage: st ? st.querySelectorAll(".thumb").length : 0,
+        inRows: document.querySelectorAll("#grid li .thumb").length,
+        stageHidden: st ? getComputedStyle(st).display === "none" : true }; })()`);
     ok('the players live in the stage', stage.inStage > 0, JSON.stringify(stage));
-    ok('no player is trapped inside a row', stage.inRows === 0, 'in rows: ' + stage.inRows);
+    ok('no player is trapped inside a row', stage.inRows === 0);
     ok('the stage is never display:none', !stage.stageHidden);
 
-    /* The field has to have actually painted, not merely exist. */
-    const painted = await evaluate('(() => {' +
-      'const f = document.getElementById("field");' +
-      'if (!f || !f.getContext) return { ok: false, why: "no canvas" };' +
-      'const g = f.getContext("2d");' +
-      'const d = g.getImageData(0, 0, f.width, f.height).data;' +
-      'let lit = 0;' +
-      'for (let i = 3; i < d.length; i += 400) if (d[i] > 6) lit++;' +
-      'return { ok: lit > 20, lit };})()');
-    ok('the field has drawn the mix', painted.ok, JSON.stringify(painted));
+    const painted = await evaluate(`(() => {
+      const f = document.getElementById("field"); const g = f.getContext("2d");
+      const d = g.getImageData(0, 0, f.width, f.height).data; let lit = 0;
+      for (let i = 3; i < d.length; i += 400) if (d[i] > 6) lit++;
+      return lit; })()`);
+    ok('the field has drawn the mix', painted > 20, 'lit=' + painted);
 
-    /* Open the sounds sheet: the rows live there now. */
+    /* ---- the sounds sheet ---- */
     await evaluate('(() => { document.getElementById("btnOpenSounds").click(); return 1; })()');
     await sleep(600);
-
-    /* Every row is laid out rather than collapsed. This is the check that
-       would have caught all three of the shipped bugs above. */
-    const rows = await evaluate('(() => {' +
-      'return [...document.querySelectorAll("#grid li")].map((li, i) => {' +
-      ' const g = (sel) => { const el = li.querySelector(sel); if (!el) return null;' +
-      '  const r = el.getBoundingClientRect();' +
-      '  return { tag: el.tagName, top: Math.round(r.top), bottom: Math.round(r.bottom),' +
-      '   w: Math.round(r.width), h: Math.round(r.height), display: getComputedStyle(el).display }; };' +
-      ' return { i, band: g(".band"), cap: g(".cap"), wave: g(".wave"),' +
-      '  strokes: li.querySelectorAll(".strokes i").length,' +
-      '  overflows: li.scrollWidth > li.clientWidth + 1 };});})()');
-
-    ok('the preset produced rows', rows.length > 0, rows.length + ' rows');
+    const rows = await evaluate(`(() => [...document.querySelectorAll("#grid li")].map((li, i) => {
+      const g = (sel) => { const el = li.querySelector(sel); if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { tag: el.tagName, top: Math.round(r.top), bottom: Math.round(r.bottom),
+          w: Math.round(r.width), h: Math.round(r.height) }; };
+      return { i, band: g(".band"), cap: g(".cap"), wave: g(".wave"), more: g(".more"),
+        title: li.querySelector(".name").textContent,
+        strokes: li.querySelectorAll(".strokes i").length,
+        overflows: li.scrollWidth > li.clientWidth + 1 }; }))()`);
+    ok('the room produced rows', rows.length > 0, rows.length + ' rows');
     rows.forEach(r => {
       const n = 'row ' + (r.i + 1);
       ok(n + ': the level control exists', !!r.band);
@@ -209,90 +270,114 @@ async function main(){
       ok(n + ': the title and the waveform are stacked, not collapsed',
         !!r.cap && !!r.wave && r.wave.top >= r.cap.bottom - 1,
         r.cap && r.wave ? 'cap ends ' + r.cap.bottom + ', wave starts ' + r.wave.top : 'missing');
-      ok(n + ': the waveform has its full height', !!r.wave && r.wave.h >= 24,
-        r.wave ? r.wave.h + 'px' : 'missing');
+      ok(n + ': the waveform has its full height', !!r.wave && r.wave.h >= 24, r.wave ? r.wave.h + 'px' : 'missing');
       ok(n + ': the waveform drew its strokes', r.strokes > 100, r.strokes + ' strokes');
+      ok(n + ': it has a chevron for the rest', !!r.more && r.more.w >= 32);
       ok(n + ': a long title does not overflow the row', !r.overflows);
     });
+    ok('the rows use written names, not upload titles',
+      rows.every(r => r.title.length < 40 && r.title === r.title.toLowerCase()),
+      rows.map(r => r.title).join(' | '));
 
-    /* No icon is invisible.
-
-       An svg with no class does not inherit the button's colour, so it
-       falls back to fill:black and disappears on these near-black
-       surfaces. That shipped: all four sheet close crosses were black on
-       #131211 and the user reported them before any check did. Measure the
-       painted shapes rather than the svg root, since a root with no fill of
-       its own reports black while its children paint correctly. */
-    const icons = await evaluate('(() => {' +
-      'const lum = (c) => { const m = c.match(/\\d+/g); if (!m) return null;' +
-      ' return Math.round(0.2126*m[0] + 0.7152*m[1] + 0.0722*m[2]); };' +
-      'const out = [];' +
-      "['sheetSounds','sheetAdd','sheetMixes','sheetMore'].forEach(id => {" +
-      ' const s = document.getElementById(id); if (!s) return;' +
-      ' const was = s.hidden; s.hidden = false;' +
-      " s.querySelectorAll('svg path, svg rect, svg circle').forEach(sh => {" +
-      '  const f = getComputedStyle(sh).fill;' +
-      "  const h = sh.closest('button');" +
-      "  out.push({ where: id + ' ' + (h ? (h.className || h.id) : 'loose'), fill: f, lum: lum(f) }); });" +
-      ' s.hidden = was; });' +
-      "document.querySelectorAll('.page svg path, .page svg rect, #grid svg path').forEach(sh => {" +
-      ' const f = getComputedStyle(sh).fill;' +
-      " const h = sh.closest('button');" +
-      " out.push({ where: 'page ' + (h ? (h.className || h.id) : 'mark'), fill: f, lum: lum(f) }); });" +
-      'return out; })()');
+    /* No icon is invisible. An svg with no class does not inherit its
+       button's colour, falls back to fill:black and disappears on these
+       near-black surfaces. Measure the painted shapes, not the svg root. */
+    const icons = await evaluate(`(() => {
+      const lum = (c) => { const m = c.match(/\\d+/g); if (!m) return null;
+        return Math.round(0.2126*m[0] + 0.7152*m[1] + 0.0722*m[2]); };
+      const out = [];
+      ['sheetSounds','sheetRooms'].forEach(id => {
+        const s = document.getElementById(id); const was = s.hidden; s.hidden = false;
+        s.querySelectorAll('svg path, svg rect, svg circle').forEach(sh => {
+          const f = getComputedStyle(sh).fill; const h = sh.closest('button');
+          out.push({ where: id + ' ' + (h ? (h.className || h.id) : 'loose'), fill: f, lum: lum(f) }); });
+        s.hidden = was; });
+      document.querySelectorAll('.page svg path, .page svg rect').forEach(sh => {
+        const f = getComputedStyle(sh).fill; const h = sh.closest('button');
+        out.push({ where: 'page ' + (h ? (h.className || h.id) : 'mark'), fill: f, lum: lum(f) }); });
+      return out; })()`);
     const dark = icons.filter(i => i.lum !== null && i.lum <= 20);
-    ok('no icon is invisible against the ground',
-      dark.length === 0 && icons.length > 0,
-      icons.length + ' measured, dark: ' +
-        (dark.slice(0, 3).map(d => d.where + ' ' + d.fill).join(' | ') || 'none'));
+    ok('no icon is invisible against the ground', dark.length === 0 && icons.length > 0,
+      icons.length + ' measured, dark: ' + (dark.slice(0, 3).map(d => d.where + ' ' + d.fill).join(' | ') || 'none'));
 
-    /* The visualiser actually shows the video. */
-    await evaluate('(() => {' +
-      'const row = document.querySelector("#grid li");' +
-      'const chev = row && row.querySelector(".more"); if (chev) chev.click();' +
-      'const tv = row && row.querySelector("[id^=tv_]"); if (tv) tv.click(); return 1; })()');
+    /* ---- the visualiser actually shows the video ---- */
+    await evaluate(`(() => { const row = document.querySelector("#grid li");
+      row.querySelector(".more").click();
+      const tv = row.querySelector("[id^=tv_]"); if (tv) tv.click(); return 1; })()`);
     await sleep(2500);
-    const th = await evaluate('(() => {' +
-      'const t = document.querySelector(".thumb.theatre"); if (!t) return { present: false };' +
-      'const r = t.getBoundingClientRect();' +
-      'return { present: true, display: getComputedStyle(t).display,' +
-      ' w: Math.round(r.width), h: Math.round(r.height),' +
-      ' hasFrame: !!t.querySelector("iframe"), vw: innerWidth, vh: innerHeight };})()');
-    ok('the visualiser puts the video on screen',
-      th.present && th.display !== 'none', JSON.stringify(th));
+    const th = await evaluate(`(() => {
+      const t = document.querySelector(".thumb.theatre"); if (!t) return { present: false };
+      const r = t.getBoundingClientRect();
+      return { present: true, display: getComputedStyle(t).display,
+        w: Math.round(r.width), h: Math.round(r.height),
+        hasFrame: !!t.querySelector("iframe"), vw: innerWidth, vh: innerHeight,
+        frames: document.querySelectorAll("#stage iframe").length, yt: typeof YT, ytp: typeof YT !== "undefined" && typeof YT.Player, scripts: [...document.scripts].map(s => s.src).join(" ") }; })()`);
+    ok('the visualiser puts the video on screen', th.present && th.display !== 'none', JSON.stringify(th));
     ok('the visualised video fills the viewport',
       th.present && th.w >= th.vw * 0.9 && th.h >= th.vh * 0.9,
       th.present ? th.w + 'x' + th.h + ' in ' + th.vw + 'x' + th.vh : 'absent');
-    ok('the visualiser keeps the player rendered', !!th.hasFrame);
+    ok('the visualiser keeps the player rendered', !!th.hasFrame, JSON.stringify(th));
 
-    await evaluate('(() => { const x = document.getElementById("texit"); if (x) x.click(); return 1; })()');
+    await evaluate('(() => { document.getElementById("texit").click(); return 1; })()');
     await sleep(1200);
-    const back = await evaluate('(() => ({ gone: !document.querySelector(".thumb.theatre"),' +
-      ' rows: [...document.querySelectorAll("#grid li")]' +
-      '  .filter(el => getComputedStyle(el).display !== "none").length }))()');
-    ok('leaving the visualiser restores every row',
-      back.gone && back.rows === rows.length, JSON.stringify(back));
+    const back = await evaluate(`(() => ({ gone: !document.querySelector(".thumb.theatre"),
+      sheetOpen: !document.getElementById("sheetSounds").hidden,
+      rows: [...document.querySelectorAll("#grid li")].filter(el => el.getBoundingClientRect().height > 0).length }))()`);
+    ok('leaving the visualiser returns to the sounds, every row intact',
+      back.gone && back.sheetOpen && back.rows === rows.length, JSON.stringify(back));
 
-    /* The surface took the time of night. */
-    const night = await evaluate('(() => { const s = document.documentElement.style;' +
-      ' return { ground: s.getPropertyValue("--night").trim(),' +
-      '  ink: s.getPropertyValue("--ink").trim() };})()');
+    const night = await evaluate(`(() => { const s = document.documentElement.style;
+      return { ground: s.getPropertyValue("--night").trim(), ink: s.getPropertyValue("--ink").trim() }; })()`);
     ok('the surface has taken the time of night',
-      /^#[0-9a-f]{6}$/i.test(night.ground) && /^#[0-9a-f]{6}$/i.test(night.ink),
-      JSON.stringify(night));
+      /^#[0-9a-f]{6}$/i.test(night.ground) && /^#[0-9a-f]{6}$/i.test(night.ink), JSON.stringify(night));
+
+    /* ---- a reload is a fresh start ---- */
+    await cdp.send('Page.navigate', { url });
+    await sleep(2500);
+    const fresh = await evaluate(`(() => ({ rows: document.querySelectorAll("#grid li").length,
+      emptyShown: !document.getElementById("empty").hidden,
+      nowShown: !document.getElementById("now").hidden,
+      keys: Object.keys(localStorage) }))()`);
+    ok('reloading mid-mix starts fresh', fresh.rows === 0 && fresh.emptyShown && !fresh.nowShown, JSON.stringify(fresh));
+    ok('listening wrote nothing that would bring the mix back',
+      fresh.keys.every(k => k === 'ambience.mixes.v1' || k === 'ambience.iosNote'), fresh.keys.join(','));
+
+    /* ---- on a phone ---- */
+    await cdp.send('Emulation.setDeviceMetricsOverride',
+      { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await cdp.send('Page.navigate', { url });
+    await sleep(2500);
+    const phone0 = await evaluate(`(() => ({ sw: document.documentElement.scrollWidth, vw: innerWidth }))()`);
+    ok('on a phone, arriving never scrolls sideways', phone0.sw <= phone0.vw, phone0.sw + ' in ' + phone0.vw);
+    await evaluate(`(() => { document.querySelectorAll("#starters .blend")[7].click(); return 1; })()`);
+    await sleep(2000);
+    /* The longest thing the sleep timer ever says, so the row is measured
+       at its worst. */
+    const acts = await evaluate(`(() => {
+      document.getElementById("sleepLabel").textContent = "an hour and a half";
+      const row = document.querySelector(".acts");
+      const kids = [...row.children].filter(el => el.getBoundingClientRect().width > 0);
+      const rs = kids.map(el => el.getBoundingClientRect());
+      const round = rs[0];
+      return { n: kids.length, oneLine: rs.every(r => r.top < round.bottom && r.bottom > round.top),
+        sw: document.documentElement.scrollWidth, vw: innerWidth,
+        tops: rs.map(r => Math.round(r.top)).join(',') }; })()`);
+    ok('on a phone, the transport is one round button and two words', acts.n === 3, acts.n + ' controls');
+    ok('on a phone, the transport row never wraps, even at its longest', acts.oneLine, 'tops ' + acts.tops);
+    ok('on a phone, listening never scrolls sideways', acts.sw <= acts.vw, acts.sw + ' in ' + acts.vw);
 
     /* Nothing threw. A file:// run cannot load the YouTube iframe, which is
        a property of the test setup rather than a fault in the app. */
     const thrown = cdp.events
       .filter(e => e.method === 'Runtime.exceptionThrown')
-      .map(e => (e.params.exceptionDetails.exception || {}).description ||
-                 e.params.exceptionDetails.text)
+      .map(e => (e.params.exceptionDetails.exception || {}).description || e.params.exceptionDetails.text)
       .filter(t => !/frame|X-Frame|refused to (display|connect)/i.test(String(t)));
     ok('no uncaught exceptions', thrown.length === 0, thrown.slice(0, 2).join(' | '));
 
     cdp.close();
   } finally {
     try { proc.kill(); } catch (e){}
+    if (server) server.close();
   }
 
   console.log('\n  ' + pass + ' passed, ' + fail + ' failed\n');
