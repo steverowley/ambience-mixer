@@ -322,15 +322,19 @@ T.removeAll();
 ok("removing everything goes back to the rooms", byId.empty.hidden === false && byId.now.hidden === true);
 
 
-/* The Android widgets list the rooms themselves (they run without the page).
-   Same rooms, same order, same names and cues, same addresses, or a tile
-   opens nothing. */
+/* The Android app plays the rooms itself and draws their fields, from
+   files generated out of this page (.dev/android_gen.js). Same rooms, same
+   recordings, same levels and speeds, or the phone plays something else. */
 const fs_ = require("fs"), path_ = require("path");
-const roomsJava = fs_.readFileSync(path_.join(__dirname, "..", "android/app/src/main/java/com/steverowley/murmur/Rooms.java"), "utf8");
-const javaRooms = [...roomsJava.matchAll(/new Room\("([^"]+)", "([^"]+)", "([^"]+)"\)/g)].map(m => m.slice(1).join("|"));
-const webRooms = T.PRESETS.map(p => [p.name, T.roomSlug(p.name), p.cue].join("|"));
-ok("the Android widgets offer exactly the app's rooms", JSON.stringify(javaRooms) === JSON.stringify(webRooms),
-   javaRooms.filter(x => !webRooms.includes(x)).concat(webRooms.filter(x => !javaRooms.includes(x))).join(" / "));
+const staleAndroid = require("./android_gen.js").stale();
+ok("the Android app's rooms are generated from this page and up to date", staleAndroid.length === 0,
+   staleAndroid.join(", ") + " (run node .dev/android_gen.js)");
+const roomsJson = JSON.parse(fs_.readFileSync(path_.join(__dirname, "..", "rooms.json"), "utf8"));
+ok("every room the phone plays matches the room here, layer for layer",
+   roomsJson.rooms.length === T.PRESETS.length && roomsJson.rooms.every((r, i) =>
+     r.name === T.PRESETS[i].name && r.layers.length === T.PRESETS[i].layers.length &&
+     r.layers.every((l, j) => { const p = T.PRESETS[i].layers[j];
+       return l.r === p.r && l.v === p.v && l.s === (p.s || 1) && l.f === T.SOUNDS[p.r].f && l.loop === T.SOUNDS[p.r].loop; })));
 const links = JSON.parse(fs_.readFileSync(path_.join(__dirname, "..", ".well-known/assetlinks.json"), "utf8"));
 const gradle = fs_.readFileSync(path_.join(__dirname, "..", "android/app/build.gradle"), "utf8");
 ok("the website vouches for the Android app by its package name",

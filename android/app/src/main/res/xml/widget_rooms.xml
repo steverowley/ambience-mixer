@@ -6,7 +6,6 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_rooms"
-    android:previewLayout="@layout/widget_rooms_preview"
-    android:previewImage="@mipmap/ic_launcher"
+    android:previewImage="@drawable/preview_rooms"
     android:description="@string/widget_rooms_desc"
     android:widgetCategory="home_screen" />
