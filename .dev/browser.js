@@ -151,17 +151,30 @@ async function main(){
       url = 'http://127.0.0.1:' + server.address().port + '/' + base;
     }
 
+    /* Navigate and wait for the page itself, not a guess at how long it
+       takes: a slow runner is still on about:blank after a fixed sleep, and
+       about:blank has no storage to read. */
+    const go = async () => {
+      await cdp.send('Page.navigate', { url });
+      for (let i = 0; i < 80; i++){
+        await sleep(150);
+        const st = await evaluate('(() => location.href + " " + document.readyState)()').catch(() => '');
+        if (st.startsWith(url) && st.endsWith('complete')) return;
+      }
+      throw new Error('the page did not finish loading: ' + url);
+    };
+
     console.log('\n=== murmur browser checks ===');
     console.log('  ' + url + '\n');
 
     /* Something an older build would have left behind, planted before the
        app loads. Arriving must clear it and must not bring it back. */
-    await cdp.send('Page.navigate', { url });
+    await go();
     await sleep(1500);
     await evaluate(`(() => { localStorage.setItem("ambience.session.v1",
       JSON.stringify({ v:2, name:"Rainy night", layers:[{ kind:"wa", synth:"rain", volume:60 }] }));
       return 1; })()`);
-    await cdp.send('Page.navigate', { url });
+    await go();
     await sleep(2500);
 
     /* ---- arriving ---- */
@@ -332,7 +345,7 @@ async function main(){
       /^#[0-9a-f]{6}$/i.test(night.ground) && /^#[0-9a-f]{6}$/i.test(night.ink), JSON.stringify(night));
 
     /* ---- a reload is a fresh start ---- */
-    await cdp.send('Page.navigate', { url });
+    await go();
     await sleep(2500);
     const fresh = await evaluate(`(() => ({ rows: document.querySelectorAll("#grid li").length,
       emptyShown: !document.getElementById("empty").hidden,
@@ -345,7 +358,7 @@ async function main(){
     /* ---- on a phone ---- */
     await cdp.send('Emulation.setDeviceMetricsOverride',
       { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    await cdp.send('Page.navigate', { url });
+    await go();
     await sleep(2500);
     const phone0 = await evaluate(`(() => ({ sw: document.documentElement.scrollWidth, vw: innerWidth }))()`);
     ok('on a phone, arriving never scrolls sideways', phone0.sw <= phone0.vw, phone0.sw + ' in ' + phone0.vw);
