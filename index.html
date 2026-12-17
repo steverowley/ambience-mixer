@@ -480,10 +480,10 @@ body.dialog-on{overflow:hidden}
   </div>
 
   <div id="iosNote" class="notice" hidden>
-    <span><b>on iPhone and iPad, the built-in sounds mix best.</b>
-      Apple does not allow web pages to set the volume of a YouTube video, so
-      video sounds all play at full volume. the built-in sounds are generated
-      on your device and balance properly.</span>
+    <span><b>on iPhone and iPad, the built-in sounds work best.</b>
+      they keep playing with the screen off, and they balance properly.
+      Apple pauses YouTube sounds when the screen locks, and plays them at
+      full volume whatever you set.</span>
     <div class="spacer"></div>
     <button class="pill" id="btnIosOk">got it</button>
   </div>
@@ -649,10 +649,17 @@ body.dialog-on{overflow:hidden}
     if(!audioCtx){
       var C=window.AudioContext||window.webkitAudioContext;
       if(!C) return null;
+      /* Tell the phone this sound is the point of the page. Without it iOS
+         treats Web Audio as incidental: it is cut when the screen locks and
+         silenced by the ring/silent switch. With it, the built-in sounds play
+         on with the screen off, like any audio app (Safari 17 and later).
+         It must be set before the context exists. */
+      try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(_){}
       audioCtx=new C();
     }
-    /* Browsers start the context suspended until a gesture. */
-    if(audioCtx.state==="suspended"){ try{ audioCtx.resume(); }catch(_){} }
+    /* Browsers start the context suspended until a gesture; iOS also marks
+       it interrupted after a call or an alarm. */
+    if(audioCtx.state==="suspended"||audioCtx.state==="interrupted"){ try{ audioCtx.resume(); }catch(_){} }
     return audioCtx;
   }
   /* iOS suspends the context aggressively: on tab switch, on a call, on
@@ -660,7 +667,7 @@ body.dialog-on{overflow:hidden}
      the first touch anywhere unlocks it and every later visibility change
      re-checks it. Cheap, and it removes a whole class of "no sound". */
   function primeAudio(){
-    try{ var c=ac(); if(c && c.state==="suspended") c.resume(); }catch(_){}
+    try{ ac(); }catch(_){}
   }
   ["touchend","pointerdown","keydown"].forEach(function(ev){
     document.addEventListener(ev,primeAudio,{passive:true});
@@ -818,11 +825,76 @@ body.dialog-on{overflow:hidden}
     return {out:out,srcs:srcs,tone:function(v){ sbp.frequency.value=toneHz(v,700,4200); }};
   }
 
+  /* Every built-in sound reaches the speakers through one bus, and the
+     sleep fade is written onto the bus's gain as a schedule on the audio
+     clock. With the screen off a phone may stop running the page's timers
+     while the sound plays on; a fade driven by timers would then never
+     happen and the sound would play all night. The audio clock keeps
+     running, so the fade lands on time whatever the page is allowed to do. */
+  var busNode=null;
+  function bus(){
+    var c=ac(); if(!c) return null;
+    if(!busNode){ busNode=c.createGain(); busNode.gain.value=1; busNode.connect(c.destination);
+      scheduleSleepFade(); }
+    return busNode;
+  }
+  function scheduleSleepFade(){
+    if(!busNode||!audioCtx) return;
+    var g=busNode.gain, now=audioCtx.currentTime;
+    try{
+      /* From zero, not now: it also clears a fade already under way, which
+         older Safari would otherwise refuse to schedule over. */
+      g.cancelScheduledValues(0); g.setValueAtTime(1,now);
+      if(!sleepEndsAt) return;
+      var left=Math.max(0.05,(sleepEndsAt-Date.now())/1000), fade=Math.min(FADE_MS/1000,left);
+      /* The same square-root shape the timer used: it drops gently, then
+         lets go. */
+      var curve=new Float32Array(32);
+      for(var i=0;i<32;i++) curve[i]=Math.sqrt(1-i/31);
+      g.setValueCurveAtTime(curve,now+left-fade,fade);
+    }catch(_){}
+  }
+
+  /* Android: Chrome counts a page as playing media (the notification with
+     play and pause, and staying awake with the screen off) only while an
+     ordinary audio element plays. Web Audio alone is frozen soon after the
+     screen goes off. So while a built-in sound plays, a near-silent clip
+     loops beside it. It stops when they stop, so it costs nothing at rest. */
+  var IS_ANDROID=/Android/i.test(navigator.userAgent||"")&&!IS_TV;
+  var awakeEl=null, awakeOff=null;
+  function silentClip(){
+    var rate=8000, n=rate*10, buf=new ArrayBuffer(44+n*2), v=new DataView(buf);
+    var str=function(o,t){ for(var i=0;i<t.length;i++) v.setUint8(o+i,t.charCodeAt(i)); };
+    str(0,"RIFF"); v.setUint32(4,36+n*2,true); str(8,"WAVEfmt "); v.setUint32(16,16,true);
+    v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,rate,true);
+    v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+    str(36,"data"); v.setUint32(40,n*2,true);
+    /* One step either side of zero: inaudible, but not digital silence,
+       which a browser may decide is not playing at all. */
+    for(var i=0;i<n;i++) v.setInt16(44+i*2,i%2?1:-1,true);
+    return new Blob([buf],{type:"audio/wav"});
+  }
+  function holdAwake(on){
+    if(!IS_ANDROID) return;
+    clearTimeout(awakeOff);
+    if(on){
+      try{
+        if(!awakeEl){ awakeEl=document.createElement("audio"); awakeEl.loop=true;
+          awakeEl.src=URL.createObjectURL(silentClip()); }
+        var p=awakeEl.play(); if(p&&p.catch) p.catch(function(){});
+      }catch(_){}
+    } else if(awakeEl){
+      /* After the fade, not during it. */
+      awakeOff=setTimeout(function(){ try{ awakeEl.pause(); }catch(_){} },FADE_OUT+500);
+    }
+  }
+  function syncAwake(){ holdAwake(layers.some(function(L){ return isSynth(L)&&L.playing; })); }
+
   function startSynth(L){
     if(L.wa) return true;
     var g=buildSynth(L);
     if(!g){ L.unavailable="this browser can't generate sound."; return false; }
-    g.out.connect(ac().destination);
+    g.out.connect(bus());
     L.wa=g; L.ready=true;
     return true;
   }
@@ -1022,7 +1094,10 @@ body.dialog-on{overflow:hidden}
     return perceptual(L.volume)*perceptual(masterVolume)/100;
   }
   function effectiveVol(L){
-    return Math.max(0,Math.min(100,Math.round(audible(L)*fadeFactor*(L.fade!=null?L.fade:1))));
+    /* A built-in sound's sleep fade is on the bus (see scheduleSleepFade);
+       only video layers are faded by the timer. */
+    var f=isSynth(L)?1:fadeFactor;
+    return Math.max(0,Math.min(100,Math.round(audible(L)*f*(L.fade!=null?L.fade:1))));
   }
   function applyVolume(L){
     if(isSynth(L)){
@@ -1152,16 +1227,15 @@ body.dialog-on{overflow:hidden}
      every state change rather than setting it once. */
   var mediaSessionReady=false;
   function updateMediaSession(){
+    syncAwake();
     if(!("mediaSession" in navigator)) return;
     try{
       var playing=layers.filter(function(L){ return L.playing; });
       if(!layers.length){ navigator.mediaSession.metadata=null;
         navigator.mediaSession.playbackState="none"; return; }
-      var lead=playing[0]||layers[0];
       navigator.mediaSession.metadata=new MediaMetadata({
-        title:currentMixName||(playing.length?"Your soundscape":"Paused soundscape"),
-        artist:playing.length?playing.length+" layer"+(playing.length===1?"":"s")+" playing":"Paused",
-        album:lead?lead.title:"murmur",
+        title:currentMixName||"your mix",
+        artist:"murmur",
         artwork:[
           {src:"/icon-192.png",sizes:"192x192",type:"image/png"},
           {src:"/icon-512.png",sizes:"512x512",type:"image/png"}
@@ -2072,6 +2146,7 @@ body.dialog-on{overflow:hidden}
     fadeFactor=1; layers.forEach(applyVolume);
     sleepEndsAt=0; sleepMins=mins||0;
     if(sleepMins) startSleepCountdown(Date.now()+sleepMins*60000);
+    scheduleSleepFade();
     renderSleep(); renderNow();
   }
   function nextSleep(){
@@ -2098,9 +2173,11 @@ body.dialog-on{overflow:hidden}
     sleepTick=setInterval(tickFn,1000);
     sleepTimer=setTimeout(function(){
       clearInterval(sleepTick);
-      stopAll(); fadeFactor=1; layers.forEach(applyVolume);
+      /* Instant: everything has already faded to nothing, and with the
+         screen off there is no frame to animate a second fade on. */
+      stopAll(true); fadeFactor=1; layers.forEach(applyVolume);
       if(theatreLayer) exitTheatre();
-      sleepEndsAt=0; sleepMins=0;
+      sleepEndsAt=0; sleepMins=0; scheduleSleepFade();
       renderSleep(); renderNow(); },Math.max(0,sleepEndsAt-Date.now()));
   }
   function renderSleep(){

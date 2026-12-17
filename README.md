@@ -23,9 +23,15 @@ a sleep timer.
   show the video, and remove.
 - **Built-in sounds**: seven sources synthesised in the browser with Web
   Audio: rain, waves, wind, stream, brown noise, pink noise and a drone. No
-  download, no network, and they keep playing with the screen off.
+  download, no network, and they keep playing with the screen off: on iPhone
+  through the Audio Session API (Safari 17 and later), on Android through a
+  near-silent looping clip that makes Chrome treat the page as a media player.
+  The sleep fade is scheduled on the audio clock, so it lands on time even when
+  the phone has stopped running the page's timers.
 - **YouTube sounds**: paste any link for anything the built-ins don't cover.
-  Every video loops.
+  Every video loops. On phones they stop when the screen turns off: iOS and
+  Chrome on Android both pause embedded video in the background, and no page
+  can override that.
 - **Your mixes**: save the current mix by name, or share it as a link that
   carries the whole mix.
 - **Lock-screen controls** via the Media Session API, and a keep-the-screen-on

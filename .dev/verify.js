@@ -502,7 +502,7 @@ ok("audio is primed on first touch", /\["touchend","pointerdown","keydown"\]/.te
 ok("priming is passive so it never blocks scrolling", /primeAudio,\{passive:true\}/.test(html));
 ok("autoplay is not attempted for iOS video layers", /if\(IS_IOS\)\{ L\.playing=false; renderPlaying\(L\); \}/.test(html));
 ok("the volume control is inert for iOS video layers", /IS_IOS && !synth\)\?' aria-disabled="true"/.test(html));
-ok("the iOS notice explains the cause", /Apple does not allow web pages to set the volume/.test(html));
+ok("the iOS notice explains both causes", /Apple pauses YouTube sounds when the screen locks/.test(html) && /full volume/.test(html));
 ok("the iOS notice is dismissible and remembered", /ambience\.iosNote/.test(html));
 ok("the iOS notice is hidden by default", /id="iosNote" class="notice" hidden/.test(html));
 
@@ -545,6 +545,14 @@ ok("video starts at the lowest quality", /vq:"tiny"/.test(html));
 ok("the cap is re-asserted when YouTube raises it", /onPlaybackQualityChange:function\(\)\{ applyQuality\(L\); \}/.test(html));
 ok("the visualised layer is allowed real resolution", /theatreLayer===L \? "default" : "tiny"/.test(html));
 ok("leaving the visualiser drops quality again", /if\(was\) applyQuality\(was\)/.test(html));
+
+// ---- the screen goes off ----
+console.log("\n[screen off]");
+const vercel = fs.readFileSync(path.join(__dirname, "..", "vercel.json"), "utf8");
+ok("the site policy lets the page play the clip it makes (Android keep-awake)",
+   /media-src 'self' blob:/.test(vercel) && /URL\.createObjectURL\(silentClip\(\)\)/.test(html));
+ok("no built-in sound bypasses the bus that carries the sleep fade",
+   !/\.connect\(ac\(\)\.destination\)/.test(html) && /g\.out\.connect\(bus\(\)\)/.test(html));
 
 // ---- no toast for what the screen already shows ----
 console.log("\n[quiet]");

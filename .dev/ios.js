@@ -20,9 +20,14 @@ const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) " +
   "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
 function run(ua, touchPoints, opts) {
+  let audioSession = null, sessionAtBirth = null;
   opts = opts || {};
   const byId = {};
   const listeners = {};
+  const audios = [];
+  /* Timers are held, not run, so a test can say when time passes. */
+  const timers = [];
+  let busGain = null;
   function mkEl(tag) {
     const el = {
       tagName: (tag || "div").toUpperCase(), children: [], style: { setProperty(){} },
@@ -65,8 +70,13 @@ function run(ua, touchPoints, opts) {
         : s.startsWith(".") ? n._classes.has(s.slice(1)) : n.tagName === s.toUpperCase()); },
       querySelector(sel){ return this._all().find(n => this._match(sel, n)) || null; },
       querySelectorAll(sel){ return this._all().filter(n => this._match(sel, n)); },
-      focus(){}
+      focus(){},
+      /* For audio elements: whether it was asked to play, and is paused. */
+      paused: true, loop: false, src: "",
+      play(){ this.plays = (this.plays || 0) + 1; this.paused = false; return Promise.resolve(); },
+      pause(){ this.paused = true; }
     };
+    if (el.tagName === "AUDIO") audios.push(el);
     el.classList = {
       add:(...c)=>c.forEach(x=>el._classes.add(x)), remove:(...c)=>c.forEach(x=>el._classes.delete(x)),
       toggle:(c,f)=>{ f ? el._classes.add(c) : el._classes.delete(c); }, contains:(c)=>el._classes.has(c)
@@ -101,28 +111,40 @@ function run(ua, touchPoints, opts) {
       mediaSession:{ metadata:null, playbackState:"none", setActionHandler(){} },
       clipboard:{ writeText:()=>Promise.resolve() } },
       /* Only Chromium ships Wake Lock; Safari has never had it. */
-      opts.wakeLock ? { wakeLock:{ request:()=>Promise.resolve({release(){}}) } } : {}),
+      opts.wakeLock ? { wakeLock:{ request:()=>Promise.resolve({release(){}}) } } : {},
+      /* Safari 17+ has the Audio Session API. The type a context was born
+         under is recorded, because setting it afterwards does nothing. */
+      opts.audioSession ? { audioSession: (audioSession = { type: "auto" }) } : {}),
     MediaMetadata: function(o){ Object.assign(this,o); },
     AudioContext: function(){
-      const mk=(t)=>{const n={type:t,connect(x){return x;},disconnect(){},start(){},stop(){}};return n;};
+      sessionAtBirth = audioSession ? audioSession.type : null;
+      const ctx = this;
+      const mk=(t)=>{const n={type:t,connect(x){ if (x === ctx.destination && n.gain) busGain = n.gain; return x;},disconnect(){},start(){},stop(){}};return n;};
       this.state="suspended"; this.currentTime=0; this.sampleRate=48000;
       this.destination=mk("destination");
       this.resume=()=>{ ctxResumes++; this.state="running"; return Promise.resolve(); };
-      this.createGain=()=>Object.assign(mk("gain"),{gain:{value:1,setTargetAtTime(){}}});
+      /* Gains record what is scheduled on them, on the audio clock. */
+      this.createGain=()=>Object.assign(mk("gain"),{gain:{value:1, log:[], setTargetAtTime(){},
+        cancelScheduledValues(t){ this.log.push(["cancel",t]); },
+        setValueAtTime(v,t){ this.log.push(["set",v,t]); },
+        setValueCurveAtTime(c,t,d){ this.log.push(["curve",Array.from(c),t,d]); } }});
       this.createOscillator=()=>Object.assign(mk("osc"),{frequency:{value:0},detune:{value:0}});
       this.createBiquadFilter=()=>Object.assign(mk("bq"),{frequency:{value:0},Q:{value:0},gain:{value:0}});
       this.createBufferSource=()=>Object.assign(mk("bs"),{buffer:null,loop:false,playbackRate:{value:1}});
       this.createBuffer=(c,l,r)=>({length:l,sampleRate:r,numberOfChannels:c,getChannelData:()=>new Float32Array(l)});
     },
     requestAnimationFrame: ()=>1, cancelAnimationFrame(){},
-    setTimeout: ()=>0, clearTimeout(){}, setInterval:()=>0, clearInterval(){},
+    setTimeout: (f,ms)=>{ timers.push({ f, ms, live: true }); return timers.length; },
+    clearTimeout(id){ if (timers[id-1]) timers[id-1].live = false; },
+    setInterval:()=>0, clearInterval(){},
     fetch: () => Promise.resolve({ ok:false }),
     console: { log(){}, warn(){}, error(){} },
     Math, Date, JSON, Object, Array, String, Number, isFinite, parseInt, parseFloat,
     decodeURIComponent, encodeURIComponent, RegExp, Float32Array,
     prompt: ()=>null, confirm: ()=>true, alert(){},
-    Blob: function(){}, FileReader: function(){},
-    URL: { createObjectURL:()=>"", revokeObjectURL(){} }
+    Blob: function(parts, o){ this.size = parts[0].byteLength; this.type = o && o.type; },
+    FileReader: function(){},
+    URL: { createObjectURL:(b)=>"blob:murmur/" + b.type + "/" + b.size, revokeObjectURL(){} }
   };
   sandbox.window = { innerWidth:390, innerHeight:844, addEventListener(){},
     location:{origin:"https://x",pathname:"/",search:"",protocol:"https:",hostname:"x",hash:""},
@@ -163,13 +185,17 @@ function run(ua, touchPoints, opts) {
        /* The YouTube API never loads in a stub, so createPlayer parks its work
           in pendingCreates. Running it is what the script's onload would do. */
        enterTheatre:enterTheatre, exitTheatre:exitTheatre,
+       playLayer:playLayer, stopLayer:stopLayer, setSleep:setSleep, effectiveVol:effectiveVol,
+       setFadeFactor:function(v){ fadeFactor=v; }, updateMediaSession:updateMediaSession,
        apiArrive:function(){ apiReady=true;
          var q=pendingCreates.slice(); pendingCreates.length=0;
          q.forEach(function(f){ f(); }); }};
     })();`);
   vm.runInContext(probe, sandbox, { timeout: 5000 });
 
-  return { T: sandbox.__t, byId, store, listeners, ctx: () => sandbox,
+  const sessionNow = () => ({ now: audioSession && audioSession.type, atBirth: sessionAtBirth });
+  const passTime = () => { const due = timers.filter(t => t.live); due.forEach(t => { t.live = false; try { t.f(); } catch (e) {} }); };
+  return { sessionNow, audios, passTime, bus: () => busGain, nav: sandbox.navigator, T: sandbox.__t, byId, store, listeners, ctx: () => sandbox,
            played: () => played, resumes: () => ctxResumes,
            quality: () => quality,
            forceQuality: (v) => { quality = v; },
@@ -271,6 +297,82 @@ ok("the visualised layer is given real resolution", q.quality() === "default",
 q.T.exitTheatre();
 ok("leaving the visualiser caps it again", q.quality() === "tiny",
    "got " + q.quality());
+
+console.log("\n=== the screen goes off (Safari 17+ Audio Session) ===\n");
+const lock = run(IPHONE_UA, 5, { audioSession: true });
+ok("nothing claims the audio session before anything plays", lock.sessionNow().atBirth === null);
+lock.T.addLayer({ synth: "rain", volume: 55, autoplay: true });
+ok("the built-in sounds ask to keep playing with the screen off",
+   lock.sessionNow().now === "playback", JSON.stringify(lock.sessionNow()));
+ok("and ask before the audio starts, since asking later does nothing",
+   lock.sessionNow().atBirth === "playback", JSON.stringify(lock.sessionNow()));
+const old = run(IPHONE_UA, 5);                    // Safari 16 and earlier: no API
+let threw = null;
+try { old.T.addLayer({ synth: "rain", volume: 55, autoplay: true }); } catch (e) { threw = e.message; }
+ok("a phone without the API still plays", threw === null, threw);
+
+console.log("\n=== Android: the screen goes off ===\n");
+const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
+const and = run(ANDROID_UA, 5);
+ok("nothing extra plays before a sound does", and.audios.length === 0);
+const as = and.T.addLayer({ synth: "rain", volume: 55, autoplay: true });
+const keep = and.audios[0];
+ok("a built-in sound brings an audio element with it, so Chrome keeps the page awake",
+   !!keep && keep.plays >= 1 && keep.paused === false);
+ok("it loops, so it lasts as long as the sound", !!keep && keep.loop === true);
+ok("it is a clip the page made, not a download", !!keep && /^blob:murmur\/audio\/wav\/160044$/.test(keep.src), keep && keep.src);
+and.T.stopLayer(as);
+ok("it waits for the fade before letting go", keep.paused === false);
+and.passTime();
+ok("then pauses, so a paused mix costs nothing", keep.paused === true);
+and.T.playLayer(as);
+ok("and comes back when the sound does", keep.paused === false && keep.plays >= 2);
+ok("the notification says the room, in the app's own voice",
+   and.nav.mediaSession.metadata && and.nav.mediaSession.metadata.title === "your mix" &&
+   and.nav.mediaSession.metadata.artist === "murmur");
+ok("a YouTube-only mix does not hold the phone awake for nothing", (() => {
+  const y = run(ANDROID_UA, 5);
+  y.T.addLayer({ videoId: "x7SQaDTSrVg", volume: 70, autoplay: true }); y.drainReady();
+  return y.audios.length === 0; })());
+const iph = run(IPHONE_UA, 5, { audioSession: true });
+iph.T.addLayer({ synth: "rain", volume: 55, autoplay: true });
+ok("an iPhone does not need the extra element (the audio session does it)", iph.audios.length === 0);
+const desk = run(MAC_UA, 0);
+desk.T.addLayer({ synth: "rain", volume: 55, autoplay: true });
+ok("nor does a desktop", desk.audios.length === 0);
+
+console.log("\n=== the sleep timer, with the screen off ===\n");
+/* With the screen off, page timers may not run. The fade has to be on the
+   audio clock already, scheduled the moment the timer is set. */
+const sl = run(ANDROID_UA, 5);
+const sr = sl.T.addLayer({ synth: "rain", volume: 55, autoplay: true });
+const bus = sl.bus();
+ok("the built-in sounds reach the speakers through one bus", !!bus);
+sl.T.setSleep(15);
+const curve = bus && bus.log.filter(e => e[0] === "curve").pop();
+ok("setting the timer writes the fade onto the audio clock", !!curve);
+if (curve) {
+  const [, values, start, dur] = curve;
+  ok("the fade starts thirty seconds before the end", Math.abs(start - (15*60 - 30)) < 2, "start " + start);
+  ok("and lasts thirty seconds", Math.abs(dur - 30) < 0.01, "dur " + dur);
+  ok("it ends in silence", values[values.length - 1] === 0 && values[0] === 1);
+}
+sl.T.playLayer(sr, true);                           // no fade-in: the stub has no frames
+const full = sl.T.effectiveVol(sr);
+sl.T.setFadeFactor(0.2);
+ok("a built-in sound is not faded twice by the old timer",
+   full > 0 && sl.T.effectiveVol(sr) === full, full + " then " + sl.T.effectiveVol(sr));
+sl.T.setFadeFactor(1);
+const mark = bus.log.length;
+sl.T.setSleep(0);
+const after = bus.log.slice(mark);
+ok("cancelling clears the schedule and restores full level",
+   after.some(e => e[0] === "cancel") && after.some(e => e[0] === "set" && e[1] === 1) && !after.some(e => e[0] === "curve"));
+const late = run(ANDROID_UA, 5);
+late.T.setSleep(30);                                // timer first, sound later
+late.T.addLayer({ synth: "waves", volume: 55, autoplay: true });
+ok("a sound added after the timer is set still fades with it",
+   !!late.bus() && late.bus().log.some(e => e[0] === "curve"));
 
 console.log("\n" + pass + " passed, " + fail + " failed\n");
 process.exit(fail ? 1 : 0);
