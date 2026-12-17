@@ -234,7 +234,7 @@ const probe = app.replace(/\}\)\(\);\s*$/,
       setFade:function(v){fadeFactor=v;}, fade:function(){return fadeFactor;},
       addLayer:addLayer, layers:function(){return layers;},
       renderMixes:renderMixes, loadMixes:loadMixes, storeMixes:storeMixes, loadMix:loadMix,
-      encodeMix:encodeMix, decodeMix:decodeMix, loadFromHash:loadFromHash, loadFromQuery:loadFromQuery, roomSlug:roomSlug,
+      encodeMix:encodeMix, decodeMix:decodeMix, loadFromHash:loadFromHash, loadFromQuery:loadFromQuery, afterRoomAddress:afterRoomAddress, ctx:function(){ return audioCtx; }, roomSlug:roomSlug,
       enterTheatre:enterTheatre, exitTheatre:exitTheatre, theatre:function(){return theatreLayer;},
       toggleMute:toggleMute, loadPreset:loadPreset, name:function(){return currentMixName;},
       edited:function(v){ if(v!=null) edited=v; return edited; },
@@ -346,6 +346,14 @@ ok("a room address opens that room", T.layers().length === tileRoom.layers.lengt
    T.layers().every((L, i) => L.rec === tileRoom.layers[i].r), T.layers().map(L => L.rec).join(" "));
 ok("and plays it straight away", T.layers().every(L => L.playing));
 ok("a room address is removed once read", loc.search === "" && replaced.length === 1, JSON.stringify(replaced));
+T.afterRoomAddress();
+ok("where sound is allowed, a room address just plays", T.layers().every(L => L.playing));
+T.ctx().state = "suspended"; const resumeWas = T.ctx().resume; T.ctx().resume = () => {};
+T.afterRoomAddress();
+ok("where the phone wants a touch first, the room waits paused instead of playing silence",
+   T.layers().length === tileRoom.layers.length && T.layers().every(L => !L.playing));
+ok("and says how to start it", /tap play to start/.test(byId.toast.textContent || ""), byId.toast.textContent);
+T.ctx().resume = resumeWas; T.ctx().state = "running";
 T.removeAll(); loc.search = "?room=no-such-room";
 ok("an unknown room opens nothing", T.loadFromQuery() === false && T.layers().length === 0);
 loc.search = "";
